@@ -7,10 +7,10 @@ obj/
 *.class
 *.dex
 # fetched dependencies (deps/fetch.sh)
-deps/*/
+/devices/*/deps/*/
 # generated from the user's phone (extract/extract.sh): never commit
-camera/include/
+/devices/*/camera/include/
 # Mesa build
-gpu/mesa/out/
-gpu/mesa/stage/
-gpu/mesa/cross.ini
+/devices/*/gpu/mesa/out/
+/devices/*/gpu/mesa/stage/
+/devices/*/gpu/mesa/cross.ini

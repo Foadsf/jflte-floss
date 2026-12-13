@@ -1,7 +1,7 @@
-jflte-floss
+Fully FLOSS LineageOS for Samsung Galaxy devices
 
 Licences: each source file carries an SPDX-License-Identifier; the texts are
-in LICENSES/. In short:
+in LICENSES/. Paths below are under devices/jflte/. In short:
   GPL-2.0-only       radio/, camera/ (except stubs/), audio/csd/, extract/,
                      audio/acdb/tools/, gpu/ tests and tools
   Apache-2.0         modem/, system/, sensors/, camera/stubs/, audio/acdb/
@@ -12,9 +12,9 @@ in LICENSES/. In short:
 
 Third-party code included:
   libopenaptx  Copyright (C) 2017 Aurelien Jacobs, (C) 2018-2021 Pali Rohár.
-               GPL-3.0-or-later; see audio/aptx/src/COPYING and README.
+               GPL-3.0-or-later; see devices/jflte/audio/aptx/src/COPYING and README.
 
-Third-party sources fetched at build time (deps/fetch.sh), not included:
+Third-party sources fetched at build time (devices/jflte/deps/fetch.sh), not included:
   LineageOS android_kernel_samsung_jf (GPL-2.0) - kernel UAPI headers
   AOSP libhardware, system/core, system/media (Apache-2.0) - HAL headers
   LineageOS android_hardware_ril (Apache-2.0) - RIL headers

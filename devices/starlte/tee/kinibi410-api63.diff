@@ -1,0 +1,268 @@
+diff --git a/ClientLib/src/driver.cpp b/ClientLib/src/driver.cpp
+index b3a3883..1b5cffc 100644
+--- a/ClientLib/src/driver.cpp
++++ b/ClientLib/src/driver.cpp
+@@ -408,6 +408,7 @@ TEEC_Result Driver::TEEC_RegisterSharedMemory(
+     TEEC_Result teec_result = TEEC_SUCCESS;
+     LOG_D("%p/%zu/%x", sharedMem->buffer, sharedMem->size, sharedMem->flags);
+     struct mc_ioctl_gp_register_shared_mem shared_mem;
++    shared_mem.client_fd = -1; /* not a proxy (driver API 6.x) */
+     shared_mem.memref.buffer = (uintptr_t)sharedMem->buffer;
+     shared_mem.memref.size = sharedMem->size;
+     shared_mem.memref.flags = sharedMem->flags;
+@@ -455,6 +456,7 @@ TEEC_Result Driver::TEEC_OpenSession(
+ 
+     struct mc_ioctl_gp_open_session session_int;
+     memset(&session_int, 0, sizeof(session_int));
++    session_int.client_fd = -1; /* not a proxy (driver API 6.x) */
+ 
+     TEEC_Result teec_result = _TEEC_OperationToIoctl(&session_int.operation,
+                               operation);
+@@ -516,6 +518,7 @@ TEEC_Result Driver::TEEC_InvokeCommand(
+     }
+ 
+     struct mc_ioctl_gp_invoke_command command;
++    command.client_fd = -1; /* not a proxy (driver API 6.x) */
+     command.session_id = session->imp.sessionId;
+     command.command_id = commandID;
+     teec_result = _TEEC_OperationToIoctl(&command.operation, operation);
+@@ -657,6 +660,7 @@ mcResult_t Driver::mcOpenSession(
+     uint32_t                tciLen) {
+     ENTER();
+     struct mc_ioctl_open_session sess;
++    sess.client_fd = -1; /* not a proxy (driver API 6.x) */
+     sess.sid = 0;
+     ::memcpy(&sess.uuid, uuid, sizeof(sess.uuid));
+     sess.tci = reinterpret_cast<uintptr_t>(tci);
+@@ -685,6 +689,7 @@ mcResult_t Driver::mcOpenTrustlet(
+     uint32_t                tciLen) {
+     ENTER();
+     struct mc_ioctl_open_trustlet trus;
++    trus.client_fd = -1; /* not a proxy (driver API 6.x) */
+     trus.sid = 0;
+     trus.spid = spid;
+     trus.buffer = reinterpret_cast<uintptr_t>(trustedapp);
+@@ -772,6 +777,7 @@ mcResult_t Driver::mcMap(
+     ENTER();
+     LOG_D("session %x map va=%p len=%u", session->sessionId, buf, len);
+     struct mc_ioctl_map map;
++    map.client_fd = -1; /* not a proxy (driver API 6.x) */
+     map.sid = session->sessionId;
+     map.buf.va = reinterpret_cast<uintptr_t>(buf);
+     map.buf.len = len;
+@@ -797,6 +803,7 @@ mcResult_t Driver::mcUnmap(
+     mcBulkMap_t*            mapInfo) {
+     ENTER();
+     struct mc_ioctl_map map;
++    map.client_fd = -1; /* not a proxy (driver API 6.x) */
+     map.sid = session->sessionId;
+     map.buf.va = reinterpret_cast<uintptr_t>(buf);
+ #if ( __WORDSIZE != 64 )
+diff --git a/ClientLib/src/mc_user.h b/ClientLib/src/mc_user.h
+index c94e15d..00982cd 100644
+--- a/ClientLib/src/mc_user.h
++++ b/ClientLib/src/mc_user.h
+@@ -32,8 +32,8 @@
+ #ifndef _MC_USER_H_
+ #define _MC_USER_H_
+ 
+-#define MCDRVMODULEAPI_VERSION_MAJOR 7
+-#define MCDRVMODULEAPI_VERSION_MINOR 0
++#define MCDRVMODULEAPI_VERSION_MAJOR 6
++#define MCDRVMODULEAPI_VERSION_MINOR 3
+ 
+ #include <linux/types.h>
+ 
+@@ -102,6 +102,7 @@ struct mc_ioctl_open_session {
+ 	__u64		tci;		/* tci buffer pointer */
+ 	__u32		tcilen;		/* tci length */
+ 	struct mc_identity identity;	/* GP TA identity */
++	__s32		client_fd;	/* client, when using a proxy; -1 otherwise */
+ };
+ 
+ /*
+@@ -114,6 +115,7 @@ struct mc_ioctl_open_trustlet {
+ 	__u32		tlen;		/* binary length  */
+ 	__u64		tci;		/* tci buffer pointer */
+ 	__u32		tcilen;		/* tci length */
++	__s32		client_fd;	/* client, when using a proxy; -1 otherwise */
+ };
+ 
+ /*
+@@ -148,6 +150,7 @@ struct mc_ioctl_buffer {
+  */
+ struct mc_ioctl_map {
+ 	__u32		sid;		/* session id */
++	__s32		client_fd;	/* client, when using a proxy; -1 otherwise */
+ 	struct mc_ioctl_buffer buf;	/* buffers info */
+ };
+ 
+@@ -229,6 +232,7 @@ struct mc_ioctl_gp_initialize_context {
+ struct mc_ioctl_gp_register_shared_mem {
+ 	struct gp_shared_memory	memref;
+ 	struct gp_return	ret;		/* return origin/value (out) */
++	__s32		client_fd;	/* client, when using a proxy; -1 otherwise */
+ };
+ 
+ /*
+@@ -247,6 +251,7 @@ struct mc_ioctl_gp_open_session {
+ 	struct gp_operation	operation;	/* set of parameters */
+ 	struct gp_return	ret;		/* return origin/value (out) */
+ 	__u32			session_id;	/* session id (out) */
++	__s32		client_fd;	/* client, when using a proxy; -1 otherwise */
+ };
+ 
+ /*
+@@ -264,6 +269,7 @@ struct mc_ioctl_gp_invoke_command {
+ 	__u32			session_id;	/* session id */
+ 	__u32			command_id;	/* ID of the command */
+ 	struct gp_return	ret;		/* return origin/value (out) */
++	__s32		client_fd;	/* client, when using a proxy; -1 otherwise */
+ };
+ 
+ /*
+diff --git a/Daemon/src/MobiCoreDriverDaemon.cpp b/Daemon/src/MobiCoreDriverDaemon.cpp
+index 17b5db0..2f1bffa 100644
+--- a/Daemon/src/MobiCoreDriverDaemon.cpp
++++ b/Daemon/src/MobiCoreDriverDaemon.cpp
+@@ -49,7 +49,7 @@
+ #include "buildTag.h"
+ 
+ /* ExySp */
+-#include "cutils/properties.h"
++#include <sys/system_properties.h>
+ #include "PrivateRegistry.h"    // setSearchPaths
+ #include "IService.h"
+ #include "SecureWorld.h"
+@@ -353,7 +353,7 @@ int main(int argc, char* args[]) {
+             LOG_I("Daemon running");
+ 
+ 	    /* ExySp : MCD Sync */
+-	    property_set("vendor.sys.mobicoredaemon.enable", "true");
++	    __system_property_set("vendor.sys.mobicoredaemon.enable", "true");
+ 
+ 	    secure_world.wait();
+             LOG_I("Daemon stopping");
+diff --git a/Daemon/src/SecureWorld.cpp b/Daemon/src/SecureWorld.cpp
+index e019140..96ff427 100644
+--- a/Daemon/src/SecureWorld.cpp
++++ b/Daemon/src/SecureWorld.cpp
+@@ -424,10 +424,9 @@ int SecureWorld::loadDriver(const std::string& path) {
+         }
+         // check if the uuid corresponds to a blob in the registry
+         if (!readTrustlet(srv_path_in_registry, &buffer, &service_type)) {
+-            // otherwise we pass the uuid without the blob to the SWd.
+-            LOG_D("Passing only UUID %s to SWd", path.c_str());
+-            ::memcpy(&info.uuid, &uuid, sizeof(uuid));
+-            load_with_uuid = true;
++            // Driver API 6.x cannot pass a UUID without its blob to the SWd.
++            LOG_E("No blob in the registry for driver %s", path.c_str());
++            return -1;
+         }
+     }
+ 
+@@ -503,16 +502,10 @@ int SecureWorld::loadDecryptionKey(const std::string& path) {
+     ::munmap(addr, stat.st_size);
+     ::close(fd);
+ 
+-    info.address = reinterpret_cast<uintptr_t>(&buffer[0]);
+-    info.length = static_cast<uint32_t>(buffer.length());
+-
+-    int rc = ::ioctl(pimpl_->device_fd, MC_ADMIN_IO_LOAD_KEY_SO, &info);
+-    if (rc != 0) {
+-        LOG_ERRNO("ioctl MC_ADMIN_IO_LOAD_KEY_SO");
+-        return -1;
+-    }
+-
+-    return 0;
++    (void)info;
++    // Driver API 6.x has no ioctl to load a decryption key SO.
++    LOG_E("Loading a decryption key SO is not supported by this driver");
++    return -1;
+ }
+ 
+ int SecureWorld::loadCheck(mcSpid_t spid, const void* data, size_t length) {
+diff --git a/Daemon/src/mc_admin.h b/Daemon/src/mc_admin.h
+index 266f0d1..147231a 100644
+--- a/Daemon/src/mc_admin.h
++++ b/Daemon/src/mc_admin.h
+@@ -80,7 +80,6 @@ struct mc_admin_load_info {
+ 	__u32		 spid;		/* SPID of trustlet, if relevant */
+ 	__u64		 address;	/* Address of the data */
+ 	__u32		 length;	/* Length of data to get */
+-	struct mc_uuid_t uuid;		/* UUID of trustlet, if relevant */
+ };
+ 
+ #define MC_ADMIN_IO_GET_DRIVER_REQUEST \
+@@ -93,8 +92,6 @@ struct mc_admin_load_info {
+ 	_IOW(MC_IOC_MAGIC, 3, struct mc_admin_load_info)
+ #define MC_ADMIN_IO_LOAD_CHECK \
+ 	_IOW(MC_IOC_MAGIC, 4, struct mc_admin_load_info)
+-#define MC_ADMIN_IO_LOAD_KEY_SO \
+-	_IOW(MC_IOC_MAGIC, 5, struct mc_admin_load_info)
+ 
+ #ifdef __cplusplus
+ }
+diff --git a/Daemon/src/mc_user.h b/Daemon/src/mc_user.h
+index c94e15d..00982cd 100644
+--- a/Daemon/src/mc_user.h
++++ b/Daemon/src/mc_user.h
+@@ -32,8 +32,8 @@
+ #ifndef _MC_USER_H_
+ #define _MC_USER_H_
+ 
+-#define MCDRVMODULEAPI_VERSION_MAJOR 7
+-#define MCDRVMODULEAPI_VERSION_MINOR 0
++#define MCDRVMODULEAPI_VERSION_MAJOR 6
++#define MCDRVMODULEAPI_VERSION_MINOR 3
+ 
+ #include <linux/types.h>
+ 
+@@ -102,6 +102,7 @@ struct mc_ioctl_open_session {
+ 	__u64		tci;		/* tci buffer pointer */
+ 	__u32		tcilen;		/* tci length */
+ 	struct mc_identity identity;	/* GP TA identity */
++	__s32		client_fd;	/* client, when using a proxy; -1 otherwise */
+ };
+ 
+ /*
+@@ -114,6 +115,7 @@ struct mc_ioctl_open_trustlet {
+ 	__u32		tlen;		/* binary length  */
+ 	__u64		tci;		/* tci buffer pointer */
+ 	__u32		tcilen;		/* tci length */
++	__s32		client_fd;	/* client, when using a proxy; -1 otherwise */
+ };
+ 
+ /*
+@@ -148,6 +150,7 @@ struct mc_ioctl_buffer {
+  */
+ struct mc_ioctl_map {
+ 	__u32		sid;		/* session id */
++	__s32		client_fd;	/* client, when using a proxy; -1 otherwise */
+ 	struct mc_ioctl_buffer buf;	/* buffers info */
+ };
+ 
+@@ -229,6 +232,7 @@ struct mc_ioctl_gp_initialize_context {
+ struct mc_ioctl_gp_register_shared_mem {
+ 	struct gp_shared_memory	memref;
+ 	struct gp_return	ret;		/* return origin/value (out) */
++	__s32		client_fd;	/* client, when using a proxy; -1 otherwise */
+ };
+ 
+ /*
+@@ -247,6 +251,7 @@ struct mc_ioctl_gp_open_session {
+ 	struct gp_operation	operation;	/* set of parameters */
+ 	struct gp_return	ret;		/* return origin/value (out) */
+ 	__u32			session_id;	/* session id (out) */
++	__s32		client_fd;	/* client, when using a proxy; -1 otherwise */
+ };
+ 
+ /*
+@@ -264,6 +269,7 @@ struct mc_ioctl_gp_invoke_command {
+ 	__u32			session_id;	/* session id */
+ 	__u32			command_id;	/* ID of the command */
+ 	struct gp_return	ret;		/* return origin/value (out) */
++	__s32		client_fd;	/* client, when using a proxy; -1 otherwise */
+ };
+ 
+ /*

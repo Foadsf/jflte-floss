@@ -11,6 +11,14 @@ clone() { # name url commit
     git -C "$1" fetch -q --depth 1 "$2" "$3"
     git -C "$1" checkout -q FETCH_HEAD
 }
+sparse() { # name url commit path...
+    n=$1; u=$2; c=$3; shift 3
+    [ -d "$n/.git" ] && return 0
+    git init -q "$n"
+    git -C "$n" sparse-checkout set --no-cone "$@"
+    git -C "$n" fetch -q --depth 1 --filter=blob:none "$u" "$c"
+    git -C "$n" checkout -q FETCH_HEAD
+}
 file() { # name repo commit path...
     n=$1; r=$2; c=$3; shift 3
     for p in "$@"; do
@@ -39,4 +47,8 @@ file logging LineageOS/android_system_logging 0a02c4d13e882ec9b67dcb2cb3b135f086
     liblog/include/log/log_radio.h liblog/include/log/log_read.h liblog/include/log/log_safetynet.h \
     liblog/include/log/log_system.h liblog/include/log/log_time.h liblog/include/log/log_event_list.h \
     liblog/include/android/log.h
+# BSD-3-Clause: Trustonic Kinibi 410 TEE client library and daemon
+# (LineageOS hardware/samsung_slsi-linaro/exynos, lineage-22.2)
+sparse slsi-tee https://github.com/LineageOS/android_hardware_samsung_slsi-linaro_exynos \
+    50f08975b7a03b49700899130f3b2e2bbfb1188b /tee/kinibi410/vendor/ClientLib/ /tee/kinibi410/vendor/Daemon/
 echo "deps ready"

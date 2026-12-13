@@ -8,3 +8,5 @@ grep -v -E '^(#|$)' "$MODPATH/hide.txt" | while read -r f; do
 done
 ui_print "- Hiding $(grep -c -v -E '^(#|$)' "$MODPATH/hide.txt") stock files"
 set_perm_recursive "$MODPATH/system/vendor" 0 0 0755 0644 u:object_r:vendor_file:s0
+# The TEE daemon is started by init in the tee domain from this label.
+set_perm "$MODPATH/system/vendor/bin/mcDriverDaemon" 0 2000 0755 u:object_r:tee_exec:s0

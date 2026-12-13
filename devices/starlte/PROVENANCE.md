@@ -4,6 +4,8 @@
 
 - **LineageOS `android_hardware_broadcom_libbt`** (Apache-2.0), commit pinned in `deps/fetch.sh`. The Bluetooth vendor library is this code unchanged, plus `bluetooth/libbt-starlte.diff`.
 - **LineageOS Bluetooth, libcutils, libutils and liblog headers** (Apache-2.0), pinned in `deps/fetch.sh`.
+- **Trustonic Kinibi 410 TEE client library and daemon** (BSD-3-Clause, Trustonic), as carried by LineageOS `android_hardware_samsung_slsi-linaro_exynos` (`tee/kinibi410`), commit pinned in `deps/fetch.sh`, plus `tee/kinibi410-api63.diff`.
+- **The running kernel's Trustonic driver** (GPL-2.0, /e/ `android_kernel_samsung_exynos9810` commit `5c52154e5c21`, `drivers/gud/gud-exynos9810`): the ioctl structures of driver API 6.3. The diff changes the 7.0 structures to match: a `client_fd` field in six ioctl structures, no UUID in `mc_admin_load_info`, and no key-SO loading ioctl.
 - **/e/ device trees** for this phone (`a15` branch): the list of proprietary files, and which HALs are already built from source.
 
 ## Facts learned from the stock binaries

@@ -19,11 +19,11 @@ Some files are shipped twice, as 32-bit and 64-bit builds, though only one bitne
 | Radio: `cbd`, `rild`, `libsec-ril`, helpers | 15 | | 1: 32-bit copy | 14 |
 | GPS: `gpsd`, `lhd`, GNSS HAL, `libwrappergps` | 9 | | 1: 32-bit copy | 8 |
 | Keymaster, Gatekeeper | 7 | | 1: 32-bit Gatekeeper | 6 |
-| TEE client (`mcDriverDaemon`, `libMcClient`) | 3 | | | 3 |
+| TEE client (`mcDriverDaemon`, `libMcClient`) | 3 | 3: Trustonic's BSD-licensed Kinibi 410 sources, ported to this kernel's driver API (`tee/`) | | 0 |
 | Widevine DRM | 4 | | | 4 |
 | GPU: Mali OpenGL ES / Vulkan | 4 | | | 4 |
 | Audio: sound trigger, Dolby effect | 5 | | | 5 |
-| **Total** | **99** | **1** | **28** | **70** |
+| **Total** | **99** | **4** | **28** | **67** |
 
 Gralloc, the hardware composer, the audio HAL and the video codecs are already built from Samsung's open-source Exynos code in this tree.
 
@@ -33,5 +33,11 @@ Gralloc, the hardware composer, the audio HAL and the video codecs are already b
 |---|---|
 | Bluetooth | Loads the same firmware patch as stock (`bcm4361B2_semco.hcd`, chosen from the module maker code 0x33 the controller reports); the controller then reports the same HCI revision (0xe8), LMP subversion (0x4309) and buffer sizes as with the stock library; 3 Mbaud UART; 1.5 s low-power timeout; factory Bluetooth address kept; discovery finds nearby devices; survives a reboot as a Magisk module. |
 | Hidden files (28) | After a reboot with all 28 hidden: the same HAL processes run as before, 41 sensors, 3 cameras and the fingerprint sensor are listed, the radio is in service, and GPS daemons run. |
+
+| TEE client | The secure world (Kinibi 400C) accepts the free daemon and library: the daemon runs in the `tee` SELinux domain, loads the four start-up secure drivers and serves TA loading and the authentication token. Keymaster: keys made with the stock client still sign and verify, new keys work. Fingerprint, gatekeeper and DRM services open their TEE sessions through the free library. Widevine reports the same as stock (L3; L1 needs a factory keybox this phone's build does not have). Every check gave the same result as the stock client, including the failures. |
+
+Not yet verified for the TEE client: unlocking with a PIN (gatekeeper) and enrolling or matching a fingerprint, which need someone at the phone.
+
+**How the module installs the TEE client.** The daemon and the keymaster start before Magisk mounts module files: the keymaster even before `/data` is mounted, because the data encryption needs it. So on every boot the stock daemon runs for about 3 s and the keymaster runs on the stock library until boot completes. The module then switches both: `post-fs-data.sh` restarts the daemon from the module before the fingerprint, gatekeeper and DRM services start, and `service.sh` restarts the keymaster and keystore2 once boot has completed. A from-source build that installs these files in `/vendor` has no such window.
 
 Not yet verified for Bluetooth: audio to a headset, call audio over SCO (narrowband and wideband), and a module from the other maker (Murata, code 0x22).

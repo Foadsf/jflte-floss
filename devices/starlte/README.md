@@ -9,6 +9,7 @@ Exynos 9810, Mali-G72 GPU, Shannon modem, Broadcom BCM4361 Wi-Fi/Bluetooth and B
 | Directory | What it replaces | Licence |
 |---|---|---|
 | `bluetooth/` | `libbt-vendor.so`: LineageOS `libbt` with `vnd_starlte.txt` and `libbt-starlte.diff` (module-maker detection, ROM-name mapping, LPM timeout) | Apache-2.0 |
+| `tee/` | `mcDriverDaemon`, `libMcClient.so` (32- and 64-bit): Trustonic's Kinibi 410 TEE client from LineageOS, with `kinibi410-api63.diff` porting it to the S9 kernel driver's API 6.3 | BSD-3-Clause |
 | `module/` | Magisk module that installs the replacements and hides stock files, without changing `/vendor` | Apache-2.0 |
 | `deps/` | `fetch.sh` fetches pinned public sources (LineageOS `libbt`, Bluetooth, libcutils and liblog headers) | Apache-2.0 |
 
@@ -18,6 +19,7 @@ Requirements: Linux x86-64, Android NDK 28.2.13676358 (`NDK=` to override), bash
 
 ```bash
 bluetooth/build.sh
+tee/build.sh
 module/build.sh        # module/build/floss-starlte.zip
 ```
 

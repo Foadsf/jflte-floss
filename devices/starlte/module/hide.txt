@@ -1,0 +1,40 @@
+# Stock /vendor files this module hides. Each is unreachable: no process of
+# its bitness loads it, and no file it could be loaded from names it.
+# Checked against the stock /vendor of /e/OS 4.3 (Android 15).
+
+# Power HAL: the free Pixel libperfmgr HAL is used instead.
+lib/hw/power.exynos9810.so
+lib64/hw/power.exynos9810.so
+
+# 64-bit camera stack: the camera provider is a 32-bit process, and nothing
+# 64-bit refers to these files. The 32-bit copies stay until the camera is
+# replaced.
+lib64/hw/camera.exynos9810.so
+lib64/libexynoscamera3.so
+lib64/libIDDQD_core.so
+lib64/libIDDQD_interface.so
+lib64/libOpenCv.camera.samsung.so
+lib64/libSEF.quram.so
+lib64/libsensorlistener.so
+lib64/libuniapi.so
+lib64/libuniplugin.so
+lib64/libhifistill.so
+lib64/libiva_android_hal.so
+lib64/libopenvx.so
+lib64/libvxu.so
+
+# 32-bit copies whose only users are 64-bit: the fingerprint, sensors,
+# gatekeeper, GPS and radio services are 64-bit processes.
+lib/hw/gatekeeper.exynos9810.so
+lib/sensors.bio.so
+lib/sensors.grip.so
+lib/sensors.sensorhub.so
+lib/libbauthserver.so
+lib/libbauthtzcommon.so
+lib/libegis_fp_normal_sensor_test.so
+lib/libgf_in_system_lib.so
+lib/libqfp_sensortest.so
+lib/libsynaFpSensorTestNwd.so
+lib/libwrappergps.so
+lib/libsemnativecarrierfeature.so
+lib/libvkmanager_vendor.so

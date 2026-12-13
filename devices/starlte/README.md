@@ -1,0 +1,30 @@
+# Samsung Galaxy S9 SM-G960F (`starlte`)
+
+Part of [Fully FLOSS LineageOS for Samsung Galaxy devices](../../README.md). Work in progress: see [STATUS.md](STATUS.md).
+
+Exynos 9810, Mali-G72 GPU, Shannon modem, Broadcom BCM4361 Wi-Fi/Bluetooth and BCM4775 GPS. The Exynos models only: SM-G960F, SM-G960F/DS and SM-G960N. Snapdragon models (SM-G960U and others) cannot be unlocked.
+
+## Layout
+
+| Directory | What it replaces | Licence |
+|---|---|---|
+| `bluetooth/` | `libbt-vendor.so`: LineageOS `libbt` with `vnd_starlte.txt` and `libbt-starlte.diff` (module-maker detection, ROM-name mapping, LPM timeout) | Apache-2.0 |
+| `module/` | Magisk module that installs the replacements and hides stock files, without changing `/vendor` | Apache-2.0 |
+| `deps/` | `fetch.sh` fetches pinned public sources (LineageOS `libbt`, Bluetooth, libcutils and liblog headers) | Apache-2.0 |
+
+## Build
+
+Requirements: Linux x86-64, Android NDK 28.2.13676358 (`NDK=` to override), bash, git, curl, zip.
+
+```bash
+bluetooth/build.sh
+module/build.sh        # module/build/floss-starlte.zip
+```
+
+## Install
+
+You need LineageOS 22 or a build based on it (such as /e/OS) for this phone, and Magisk. Install `floss-starlte.zip` from the Magisk app (Modules › Install from storage) or with `adb shell su -c 'magisk --install-module /path/floss-starlte.zip'`, then reboot. To undo, disable or remove the module in Magisk and reboot.
+
+## How it was made
+
+`PROVENANCE.md` in this directory says where each fact comes from.

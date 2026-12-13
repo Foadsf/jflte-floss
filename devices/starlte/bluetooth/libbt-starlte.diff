@@ -1,0 +1,183 @@
+diff --git a/src/hardware.c b/src/hardware.c
+index 248f99b..05db2eb 100644
+--- a/src/hardware.c
++++ b/src/hardware.c
+@@ -91,6 +91,8 @@
+ #define HCI_VSC_WRITE_I2SPCM_INTERFACE_PARAM    0xFC6D
+ #define HCI_VSC_ENABLE_WBS                      0xFC7E
+ #define HCI_VSC_LAUNCH_RAM                      0xFC4E
++#define HCI_VSC_SUPER_PEEK_POKE                 0xFC0A
++#define SUPER_PEEK_READ_MEM                     0x04
+ #define HCI_READ_LOCAL_BDADDR                   0x1009
+ 
+ #define HCI_EVT_CMD_CMPL_STATUS_RET_BYTE        5
+@@ -140,7 +142,8 @@ enum {
+     HW_CFG_DL_FW_PATCH,
+     HW_CFG_SET_UART_BAUD_2,
+     HW_CFG_SET_BD_ADDR,
+-    HW_CFG_DL_FW_PRE_PATCH
++    HW_CFG_DL_FW_PRE_PATCH,
++    HW_CFG_READ_MODULE_ID
+ #if (USE_CONTROLLER_BDADDR == TRUE)
+     , HW_CFG_READ_BD_ADDR
+ #endif
+@@ -153,6 +156,7 @@ typedef struct
+     int     fw_fd;                          /* FW patch file fd */
+     uint8_t f_set_baud_2;                   /* Baud rate switch state */
+     char    local_chip_name[LOCAL_NAME_BUFFER_LEN];
++    char    patch_prefix[LOCAL_NAME_BUFFER_LEN]; /* chip name as reported */
+ } bt_hw_cfg_cb_t;
+ 
+ /* low power mode parameters */
+@@ -696,6 +700,55 @@ void axi_bridge_lock(int locked)
+ ** Returns          None
+ **
+ *******************************************************************************/
++/*******************************************************************************
++**
++** Function         hw_config_load_patch
++**
++** Description      Find the patch file for p_name (a chip name prefix, in a
++**                  buffer of FW_PATCHFILE_PATH_MAXLEN bytes or more), open
++**                  it and start the minidriver download. Falls back to
++**                  programming the BD address when no patch can be loaded.
++**
++** Returns          TRUE if a command was sent
++**
++*******************************************************************************/
++static uint8_t hw_config_load_patch(HC_BT_HDR *p_buf, char *p_name)
++{
++    uint8_t *p = (uint8_t *) (p_buf + 1);
++    uint8_t is_proceeding = FALSE;
++
++    if (hw_config_findpatch(p_name) == TRUE)
++    {
++        if ((hw_cfg_cb.fw_fd = open(p_name, O_RDONLY)) == -1)
++        {
++            ALOGE("vendor lib preload failed to open [%s]", p_name);
++        }
++        else
++        {
++            /* vsc_download_minidriver */
++            UINT16_TO_STREAM(p, HCI_VSC_DOWNLOAD_MINIDRV);
++            *p = 0; /* parameter length */
++
++            p_buf->len = HCI_CMD_PREAMBLE_SIZE;
++            hw_cfg_cb.state = HW_CFG_DL_MINIDRIVER;
++
++            is_proceeding = bt_vendor_cbacks->xmit_cb( \
++                                HCI_VSC_DOWNLOAD_MINIDRV, p_buf, \
++                                hw_config_cback);
++        }
++    }
++    else
++    {
++        ALOGE("vendor lib preload failed to locate firmware patch file");
++    }
++
++    if (is_proceeding == FALSE)
++    {
++        is_proceeding = hw_config_set_bdaddr(p_buf);
++    }
++    return is_proceeding;
++}
++
+ void hw_config_cback(void *p_mem)
+ {
+     HC_BT_HDR *p_evt_buf = (HC_BT_HDR *) p_mem;
+@@ -824,38 +877,59 @@ void hw_config_cback(void *p_mem)
+ 
+                 BTHWDBG("Chipset %s", hw_cfg_cb.local_chip_name);
+ 
+-                if ((status = hw_config_findpatch(p_name)) == TRUE)
++#ifdef CHIP_ROM_NAME
++                /* Some chips report their ROM name; the patch files are
++                 * named after the production part. */
++                if (strncmp(p_name, CHIP_ROM_NAME, strlen(CHIP_ROM_NAME)) == 0 &&
++                    strlen(CHIP_PATCH_NAME) == strlen(CHIP_ROM_NAME))
+                 {
+-                    if ((hw_cfg_cb.fw_fd = open(p_name, O_RDONLY)) == -1)
+-                    {
+-                        ALOGE("vendor lib preload failed to open [%s]", p_name);
+-                    }
+-                    else
+-                    {
+-                        /* vsc_download_minidriver */
+-                        UINT16_TO_STREAM(p, HCI_VSC_DOWNLOAD_MINIDRV);
+-                        *p = 0; /* parameter length */
+-
+-                        p_buf->len = HCI_CMD_PREAMBLE_SIZE;
+-                        hw_cfg_cb.state = HW_CFG_DL_MINIDRIVER;
+-
+-                        is_proceeding = bt_vendor_cbacks->xmit_cb( \
+-                                            HCI_VSC_DOWNLOAD_MINIDRV, p_buf, \
+-                                            hw_config_cback);
+-                    }
++                    memcpy(p_name, CHIP_PATCH_NAME, strlen(CHIP_PATCH_NAME));
++                    BTHWDBG("Target chip %s", CHIP_PATCH_NAME);
+                 }
+-                else
++#endif
++#ifdef MODULE_ID_PEEK_ADDR
++                if (strstr(p_name, MODULE_ID_CHIP) != NULL)
+                 {
+-                    ALOGE( \
+-                    "vendor lib preload failed to locate firmware patch file" \
+-                    );
++                    /* The same chip ships on modules from different makers,
++                     * each with its own patch file. Read the maker code from
++                     * the controller before choosing the file. */
++                    strncpy(hw_cfg_cb.patch_prefix, p_name,
++                            LOCAL_NAME_BUFFER_LEN-1);
++                    hw_cfg_cb.patch_prefix[LOCAL_NAME_BUFFER_LEN-1] = 0;
++                    UINT16_TO_STREAM(p, HCI_VSC_SUPER_PEEK_POKE);
++                    *p++ = 5; /* parameter length */
++                    *p++ = SUPER_PEEK_READ_MEM;
++                    UINT32_TO_STREAM(p, MODULE_ID_PEEK_ADDR);
++                    p_buf->len = HCI_CMD_PREAMBLE_SIZE + 5;
++                    hw_cfg_cb.state = HW_CFG_READ_MODULE_ID;
++                    is_proceeding = bt_vendor_cbacks->xmit_cb(
++                                        HCI_VSC_SUPER_PEEK_POKE, p_buf,
++                                        hw_config_cback);
++                    break;
+                 }
++#endif
++                is_proceeding = hw_config_load_patch(p_buf, p_name);
++                break;
+ 
+-                if (is_proceeding == FALSE)
+-                {
+-                    is_proceeding = hw_config_set_bdaddr(p_buf);
+-                }
++#ifdef MODULE_ID_PEEK_ADDR
++            case HW_CFG_READ_MODULE_ID:
++            {
++                char name[FW_PATCHFILE_PATH_MAXLEN + 1];
++                uint8_t maker = *((uint8_t *)(p_evt_buf + 1) + \
++                                  HCI_EVT_CMD_CMPL_STATUS_RET_BYTE + 1);
++
++                snprintf(name, sizeof(name), "%s", hw_cfg_cb.patch_prefix);
++                if (maker == MODULE_ID_MURATA)
++                    strcat(name, "_murata");
++                else if (maker == MODULE_ID_SEMCO)
++                    strcat(name, "_semco");
++                else
++                    ALOGW("unknown module maker 0x%02x", maker);
++                ALOGI("module maker 0x%02x, patch prefix %s", maker, name);
++                is_proceeding = hw_config_load_patch(p_buf, name);
+                 break;
++            }
++#endif
+ 
+             case HW_CFG_DL_MINIDRIVER:
+                 /* give time for placing firmware in download mode */
+@@ -1372,6 +1446,9 @@ uint32_t hw_lpm_get_idle_timeout(void)
+ {
+     uint32_t timeout_ms;
+ 
++#ifdef LPM_IDLE_TIMEOUT_MS
++    return LPM_IDLE_TIMEOUT_MS;
++#endif
+     /* set idle time to be LPM_IDLE_TIMEOUT_MULTIPLE times of
+      * host stack idle threshold (in 300ms/25ms)
+      */

@@ -1,0 +1,6 @@
+id=floss-starlte
+name=FLOSS starlte
+version=@VERSION@
+versionCode=@VERSIONCODE@
+author=jflte-floss contributors
+description=Replaces proprietary vendor code on the Galaxy S9 (SM-G960F) with free software. See devices/starlte/STATUS.md.

@@ -1,7 +1,7 @@
 Fully FLOSS LineageOS for Samsung Galaxy devices
 
 Licences: each source file carries an SPDX-License-Identifier; the texts are
-in LICENSES/. Paths below are under devices/jflte/. In short:
+in LICENSES/. In short, for devices/jflte/:
   GPL-2.0-only       radio/, camera/ (except stubs/), audio/csd/, extract/,
                      audio/acdb/tools/, gpu/ tests and tools
   Apache-2.0         modem/, system/, sensors/, camera/stubs/, audio/acdb/
@@ -9,6 +9,9 @@ in LICENSES/. Paths below are under devices/jflte/. In short:
   LGPL-2.1-or-later  gpu/c2d/
   MIT                gpu/mesa/ (patch and KGSL backend for Mesa)
   GPL-3.0-or-later   audio/aptx/ (libopenaptx, unchanged, plus shims)
+
+devices/starlte/: Apache-2.0 (bluetooth/libbt-starlte.diff patches LineageOS
+libbt, Apache-2.0, fetched by devices/starlte/deps/fetch.sh).
 
 Third-party code included:
   libopenaptx  Copyright (C) 2017 Aurelien Jacobs, (C) 2018-2021 Pali Rohár.

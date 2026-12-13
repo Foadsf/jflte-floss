@@ -1,0 +1,663 @@
+diff --git a/src/egl/drivers/dri2/egl_dri2.c b/src/egl/drivers/dri2/egl_dri2.c
+index 3fab818..4210839 100644
+--- a/src/egl/drivers/dri2/egl_dri2.c
++++ b/src/egl/drivers/dri2/egl_dri2.c
+@@ -556,6 +556,9 @@ dri2_lookup_egl_image_validated(void *image, void *data)
+ 
+    dri2_img = dri2_egl_image(image);
+ 
++   if (dri2_img->refresh)
++      dri2_img->refresh(dri2_img->refresh_data);
++
+    return dri2_img->dri_image;
+ }
+ 
+@@ -1846,7 +1849,7 @@ dri2_create_image_from_dri(_EGLDisplay *disp, struct dri_image *dri_image)
+       return NULL;
+    }
+ 
+-   dri2_img = malloc(sizeof *dri2_img);
++   dri2_img = calloc(1, sizeof *dri2_img);
+    if (!dri2_img) {
+       _eglError(EGL_BAD_ALLOC, "dri2_create_image");
+       return NULL;
+@@ -2044,7 +2047,7 @@ dri2_create_image_khr_texture(_EGLDisplay *disp, _EGLContext *ctx,
+       return EGL_NO_IMAGE_KHR;
+    }
+ 
+-   dri2_img = malloc(sizeof *dri2_img);
++   dri2_img = calloc(1, sizeof *dri2_img);
+    if (!dri2_img) {
+       _eglError(EGL_BAD_ALLOC, "dri2_create_image_khr");
+       return EGL_NO_IMAGE_KHR;
+@@ -2666,6 +2669,8 @@ dri2_destroy_image_khr(_EGLDisplay *disp, _EGLImage *image)
+    struct dri2_egl_image *dri2_img = dri2_egl_image(image);
+ 
+    dri2_destroy_image(dri2_img->dri_image);
++   if (dri2_img->release)
++      dri2_img->release(dri2_img->refresh_data);
+    free(dri2_img);
+ 
+    mtx_unlock(&dri2_dpy->lock);
+diff --git a/src/egl/drivers/dri2/egl_dri2.h b/src/egl/drivers/dri2/egl_dri2.h
+index 31916f8..1c0a32e 100644
+--- a/src/egl/drivers/dri2/egl_dri2.h
++++ b/src/egl/drivers/dri2/egl_dri2.h
+@@ -396,6 +396,9 @@ struct dri2_egl_config {
+ struct dri2_egl_image {
+    _EGLImage base;
+    struct dri_image *dri_image;
++   void (*refresh)(void *data);
++   void (*release)(void *data);
++   void *refresh_data;
+ };
+ 
+ struct dri2_egl_sync {
+diff --git a/src/egl/drivers/dri2/platform_android.c b/src/egl/drivers/dri2/platform_android.c
+index 5da2a25..26d6601 100644
+--- a/src/egl/drivers/dri2/platform_android.c
++++ b/src/egl/drivers/dri2/platform_android.c
+@@ -38,10 +38,14 @@
+ #include <drm-uapi/drm_fourcc.h>
+ #include <sync/sync.h>
+ #include <sys/types.h>
++#include <sys/ioctl.h>
++#include <sys/mman.h>
++#include <unistd.h>
+ 
+ #include "util/compiler.h"
+ #include "util/libsync.h"
+ #include "util/os_file.h"
++#include "util/u_atomic.h"
+ 
+ #include "main/glconfig.h"
+ #include "egl_dri2.h"
+@@ -108,6 +112,259 @@ droid_create_image_from_native_buffer(_EGLDisplay *disp,
+    return img;
+ }
+ 
++#define HAL_PIXEL_FORMAT_NV12_QCOM_TILED 0x7FA30C03
++#define QCOM_TILE_W 64
++#define QCOM_TILE_H 32
++#define QCOM_TILE_SIZE (QCOM_TILE_W * QCOM_TILE_H)
++
++struct droid_ion_allocation_data {
++   size_t len;
++   size_t align;
++   unsigned int heap_mask;
++   unsigned int flags;
++   void *handle;
++};
++
++struct droid_ion_fd_data {
++   void *handle;
++   int fd;
++};
++
++struct droid_ion_handle_data {
++   void *handle;
++};
++
++#define DROID_ION_IOC_ALLOC _IOWR('I', 0, struct droid_ion_allocation_data)
++#define DROID_ION_IOC_FREE _IOWR('I', 1, struct droid_ion_handle_data)
++#define DROID_ION_IOC_MAP _IOWR('I', 2, struct droid_ion_fd_data)
++#define DROID_ION_IOMMU_HEAP (1u << 25)
++#define DROID_ION_SYSTEM_HEAP (1u << 30)
++
++struct droid_tiled_image {
++   int src_fd;
++   const uint8_t *src;
++   size_t src_size;
++   size_t chroma_offset;
++   int dst_fd;
++   uint8_t *dst;
++   size_t dst_size;
++   unsigned width;
++   unsigned height;
++   unsigned pitch;
++   unsigned dst_height;
++};
++
++static int
++droid_ion_alloc(size_t size)
++{
++   static const unsigned heaps[] = {DROID_ION_IOMMU_HEAP, DROID_ION_SYSTEM_HEAP};
++   int ion = open("/dev/ion", O_RDONLY | O_CLOEXEC);
++   int fd = -1;
++
++   if (ion < 0)
++      return -1;
++
++   for (unsigned i = 0; i < ARRAY_SIZE(heaps) && fd < 0; i++) {
++      struct droid_ion_allocation_data alloc = {
++         .len = size,
++         .align = 4096,
++         .heap_mask = heaps[i],
++         .flags = 0,
++      };
++      if (ioctl(ion, DROID_ION_IOC_ALLOC, &alloc))
++         continue;
++      struct droid_ion_fd_data map = {.handle = alloc.handle, .fd = -1};
++      if (!ioctl(ion, DROID_ION_IOC_MAP, &map))
++         fd = map.fd;
++      struct droid_ion_handle_data free_data = {.handle = alloc.handle};
++      ioctl(ion, DROID_ION_IOC_FREE, &free_data);
++   }
++
++   close(ion);
++   return fd;
++}
++
++static size_t
++qcom_tile_pos(size_t x, size_t y, size_t w, size_t h)
++{
++   size_t pos = x + (y & ~1u) * w;
++
++   if (y & 1)
++      pos += (x & ~3u) + 2;
++   else if ((h & 1) == 0 || y != h - 1)
++      pos += (x + 2) & ~3u;
++
++   return pos;
++}
++
++static void *droid_tiled_last;
++
++static void
++droid_tiled_refresh(void *data)
++{
++   struct droid_tiled_image *t = data;
++
++   if (p_atomic_read(&droid_tiled_last) == t)
++      return;
++   const size_t tile_w = (t->width - 1) / QCOM_TILE_W + 1;
++   const size_t tile_w_align = (tile_w + 1) & ~1u;
++   const size_t tile_h_luma = (t->height - 1) / QCOM_TILE_H + 1;
++   const size_t tile_h_chroma = (t->height / 2 - 1) / QCOM_TILE_H + 1;
++   uint8_t *dst_luma = t->dst;
++   uint8_t *dst_chroma = t->dst + (size_t)t->pitch * t->dst_height;
++   size_t height = t->height;
++
++   for (size_t y = 0; y < tile_h_luma; y++) {
++      size_t row_width = t->width;
++      for (size_t x = 0; x < tile_w; x++) {
++         const uint8_t *src_luma =
++            t->src + qcom_tile_pos(x, y, tile_w_align, tile_h_luma) * QCOM_TILE_SIZE;
++         const uint8_t *src_chroma =
++            t->src + t->chroma_offset +
++            qcom_tile_pos(x, y / 2, tile_w_align, tile_h_chroma) * QCOM_TILE_SIZE;
++         if (y & 1)
++            src_chroma += QCOM_TILE_SIZE / 2;
++
++         size_t w = MIN2(row_width, QCOM_TILE_W);
++         size_t h = MIN2(height, QCOM_TILE_H) / 2;
++         uint8_t *l = dst_luma + y * QCOM_TILE_H * t->pitch + x * QCOM_TILE_W;
++         uint8_t *c = dst_chroma + y * QCOM_TILE_H / 2 * t->pitch + x * QCOM_TILE_W;
++
++         if (w == QCOM_TILE_W) {
++            while (h--) {
++               memcpy(l, src_luma, QCOM_TILE_W);
++               memcpy(l + t->pitch, src_luma + QCOM_TILE_W, QCOM_TILE_W);
++               memcpy(c, src_chroma, QCOM_TILE_W);
++               src_luma += 2 * QCOM_TILE_W;
++               src_chroma += QCOM_TILE_W;
++               l += 2 * t->pitch;
++               c += t->pitch;
++            }
++         } else {
++            while (h--) {
++               memcpy(l, src_luma, w);
++               memcpy(l + t->pitch, src_luma + QCOM_TILE_W, w);
++               memcpy(c, src_chroma, w);
++               src_luma += 2 * QCOM_TILE_W;
++               src_chroma += QCOM_TILE_W;
++               l += 2 * t->pitch;
++               c += t->pitch;
++            }
++         }
++         row_width -= QCOM_TILE_W;
++      }
++      height -= QCOM_TILE_H;
++   }
++
++   __sync_synchronize();
++   p_atomic_set(&droid_tiled_last, t);
++}
++
++static void
++droid_tiled_release(void *data)
++{
++   struct droid_tiled_image *t = data;
++
++   p_atomic_cmpxchg(&droid_tiled_last, t, NULL);
++   if (t->src && t->src != MAP_FAILED)
++      munmap((void *)t->src, t->src_size);
++   if (t->dst && t->dst != MAP_FAILED)
++      munmap(t->dst, t->dst_size);
++   if (t->src_fd >= 0)
++      close(t->src_fd);
++   if (t->dst_fd >= 0)
++      close(t->dst_fd);
++   free(t);
++}
++
++static _EGLImage *
++droid_create_tiled_image(_EGLDisplay *disp, struct ANativeWindowBuffer *buf)
++{
++   struct dri2_egl_display *dri2_dpy = dri2_egl_display(disp);
++   struct u_gralloc_buffer_color_info color_info;
++   struct u_gralloc_buffer_handle gr_handle = {
++      .handle = buf->handle,
++      .hal_format = buf->format,
++      .pixel_stride = buf->stride,
++   };
++   struct droid_tiled_image *t;
++   unsigned error;
++
++   if (!buf->handle || buf->handle->numFds < 1 || buf->width <= 0 ||
++       buf->height <= 1)
++      return NULL;
++
++   if (u_gralloc_get_buffer_color_info(dri2_dpy->gralloc, &gr_handle,
++                                       &color_info))
++      return NULL;
++
++   t = calloc(1, sizeof(*t));
++   if (!t)
++      return NULL;
++   t->src_fd = t->dst_fd = -1;
++   t->width = buf->width;
++   t->height = buf->height;
++
++   const size_t tile_w = (t->width - 1) / QCOM_TILE_W + 1;
++   const size_t tile_w_align = (tile_w + 1) & ~1u;
++   const size_t tile_h_luma = (t->height - 1) / QCOM_TILE_H + 1;
++   const size_t tile_h_chroma = (t->height / 2 - 1) / QCOM_TILE_H + 1;
++   t->chroma_offset = ALIGN_POT(tile_w_align * tile_h_luma * QCOM_TILE_SIZE, 8192);
++   t->src_size = t->chroma_offset +
++                 ALIGN_POT(tile_w_align * tile_h_chroma * QCOM_TILE_SIZE, 8192);
++
++   t->pitch = ALIGN_POT(tile_w * QCOM_TILE_W, 64);
++   t->dst_height = tile_h_luma * QCOM_TILE_H;
++   t->dst_size = ALIGN_POT((size_t)t->pitch * t->dst_height * 3 / 2, 4096);
++
++   t->src_fd = os_dupfd_cloexec(buf->handle->data[0]);
++   if (t->src_fd < 0)
++      goto fail;
++   t->src = mmap(NULL, t->src_size, PROT_READ, MAP_SHARED, t->src_fd, 0);
++   if (t->src == MAP_FAILED)
++      goto fail;
++
++   t->dst_fd = droid_ion_alloc(t->dst_size);
++   if (t->dst_fd < 0)
++      goto fail;
++   t->dst = mmap(NULL, t->dst_size, PROT_READ | PROT_WRITE, MAP_SHARED,
++                 t->dst_fd, 0);
++   if (t->dst == MAP_FAILED)
++      goto fail;
++
++   droid_tiled_refresh(t);
++
++   int fds[2] = {t->dst_fd, t->dst_fd};
++   int strides[2] = {(int)t->pitch, (int)t->pitch};
++   int offsets[2] = {0, (int)(t->pitch * t->dst_height)};
++   struct dri_image *img = dri2_from_dma_bufs(
++      dri2_dpy->dri_screen_render_gpu, t->width, t->height, DRM_FORMAT_NV12,
++      DRM_FORMAT_MOD_LINEAR, fds, 2, strides, offsets,
++      color_info.yuv_color_space, color_info.sample_range,
++      color_info.horizontal_siting, color_info.vertical_siting, 0, &error,
++      NULL);
++   if (!img)
++      goto fail;
++
++   _EGLImage *image = dri2_create_image_from_dri(disp, img);
++   if (!image) {
++      dri2_destroy_image(img);
++      goto fail;
++   }
++
++   struct dri2_egl_image *dri2_img = dri2_egl_image(image);
++   dri2_img->refresh = droid_tiled_refresh;
++   dri2_img->release = droid_tiled_release;
++   dri2_img->refresh_data = t;
++   return image;
++
++fail:
++   _eglLog(_EGL_WARNING, "failed to import QCOM tiled NV12 buffer %ux%u",
++           t->width, t->height);
++   droid_tiled_release(t);
++   return NULL;
++}
++
+ static void
+ handle_in_fence_fd(struct dri2_egl_surface *dri2_surf, struct dri_image *img)
+ {
+@@ -727,6 +984,13 @@ dri2_create_image_android_native_buffer(_EGLDisplay *disp, _EGLContext *ctx,
+       return NULL;
+    }
+ 
++   if (buf->format == HAL_PIXEL_FORMAT_NV12_QCOM_TILED) {
++      _EGLImage *image = droid_create_tiled_image(disp, buf);
++      if (!image)
++         _eglError(EGL_BAD_PARAMETER, "eglCreateEGLImageKHR");
++      return image;
++   }
++
+    struct dri_image *dri_image =
+       droid_create_image_from_native_buffer(disp, buf, buf);
+ 
+@@ -1157,6 +1421,16 @@ droid_open_device(_EGLDisplay *disp, bool swrast)
+       dev_list = _eglDeviceNext(dev_list);
+    }
+ 
++   if (dri2_dpy->fd_render_gpu < 0 && !swrast) {
++      dri2_dpy->fd_render_gpu = loader_open_device("/dev/kgsl-3d0");
++      if (dri2_dpy->fd_render_gpu >= 0 &&
++          (!loader_fd_is_kgsl(dri2_dpy->fd_render_gpu) ||
++           !droid_probe_device(disp, false))) {
++         close(dri2_dpy->fd_render_gpu);
++         dri2_dpy->fd_render_gpu = -1;
++      }
++   }
++
+    if (dri2_dpy->fd_render_gpu < 0) {
+       _eglLog(_EGL_WARNING, "Failed to open %s DRM device",
+               vendor_name ? "desired" : "any");
+@@ -1207,7 +1481,8 @@ dri2_initialize_android(_EGLDisplay *disp)
+ 
+    dri2_dpy->fd_display_gpu = dri2_dpy->fd_render_gpu;
+ 
+-   if (!dri2_dpy->pure_swrast && !dri2_setup_device(disp, false)) {
++   if (!dri2_dpy->pure_swrast &&
++       !dri2_setup_device(disp, loader_fd_is_kgsl(dri2_dpy->fd_render_gpu))) {
+       err = "DRI2: failed to setup EGLDevice";
+       goto cleanup;
+    }
+diff --git a/src/egl/drivers/dri2/platform_drm.c b/src/egl/drivers/dri2/platform_drm.c
+index 701d446..7e19dc7 100644
+--- a/src/egl/drivers/dri2/platform_drm.c
++++ b/src/egl/drivers/dri2/platform_drm.c
+@@ -415,7 +415,7 @@ dri2_drm_create_image_khr_pixmap(_EGLDisplay *disp, _EGLContext *ctx,
+    struct gbm_dri_bo *dri_bo = gbm_dri_bo((struct gbm_bo *)buffer);
+    struct dri2_egl_image *dri2_img;
+ 
+-   dri2_img = malloc(sizeof *dri2_img);
++   dri2_img = calloc(1, sizeof *dri2_img);
+    if (!dri2_img) {
+       _eglError(EGL_BAD_ALLOC, "dri2_create_image_khr_pixmap");
+       return NULL;
+diff --git a/src/egl/drivers/dri2/platform_x11_dri3.c b/src/egl/drivers/dri2/platform_x11_dri3.c
+index 1312510..d10287b 100644
+--- a/src/egl/drivers/dri2/platform_x11_dri3.c
++++ b/src/egl/drivers/dri2/platform_x11_dri3.c
+@@ -316,7 +316,7 @@ dri3_create_image_khr_pixmap(_EGLDisplay *disp, _EGLContext *ctx,
+       return EGL_NO_IMAGE_KHR;
+    }
+ 
+-   dri2_img = malloc(sizeof *dri2_img);
++   dri2_img = calloc(1, sizeof *dri2_img);
+    if (!dri2_img) {
+       _eglError(EGL_BAD_ALLOC, "dri3_create_image_khr");
+       free(bp_reply);
+@@ -364,7 +364,7 @@ dri3_create_image_khr_pixmap_from_buffers(_EGLDisplay *disp, _EGLContext *ctx,
+       return EGL_NO_IMAGE_KHR;
+    }
+ 
+-   dri2_img = malloc(sizeof *dri2_img);
++   dri2_img = calloc(1, sizeof *dri2_img);
+    if (!dri2_img) {
+       _eglError(EGL_BAD_ALLOC, "dri3_create_image_khr");
+       free(bp_reply);
+diff --git a/src/freedreno/drm/freedreno_device.c b/src/freedreno/drm/freedreno_device.c
+index 6c64e64..53f664d 100644
+--- a/src/freedreno/drm/freedreno_device.c
++++ b/src/freedreno/drm/freedreno_device.c
+@@ -23,6 +23,9 @@ struct fd_device *msm_device_new(int fd, drmVersionPtr version);
+ #ifdef HAVE_FREEDRENO_VIRTIO
+ struct fd_device *virtio_device_new(int fd, drmVersionPtr version);
+ #endif
++#if HAVE_FREEDRENO_KGSL
++struct fd_device *kgsl_device_new(int fd);
++#endif
+ 
+ uint64_t os_page_size = 4096;
+ 
+@@ -38,6 +41,11 @@ fd_device_new(int fd)
+    /* figure out if we are kgsl or msm drm driver: */
+    version = drmGetVersion(fd);
+    if (!version) {
++#if HAVE_FREEDRENO_KGSL
++      dev = kgsl_device_new(fd);
++      if (dev)
++         goto out;
++#endif
+       ERROR_MSG("cannot get version: %s", strerror(errno));
+       return NULL;
+    }
+@@ -79,7 +87,8 @@ fd_device_new(int fd)
+    }
+ 
+ out:
+-   drmFreeVersion(version);
++   if (version)
++      drmFreeVersion(version);
+ 
+    if (!dev)
+       return NULL;
+@@ -222,6 +231,12 @@ fd_device_fd(struct fd_device *dev)
+    return dev->fd;
+ }
+ 
++bool
++fd_device_is_kgsl(struct fd_device *dev)
++{
++   return dev->is_kgsl;
++}
++
+ enum fd_version
+ fd_device_version(struct fd_device *dev)
+ {
+diff --git a/src/freedreno/drm/freedreno_drmif.h b/src/freedreno/drm/freedreno_drmif.h
+index ecb84aa..c95180f 100644
+--- a/src/freedreno/drm/freedreno_drmif.h
++++ b/src/freedreno/drm/freedreno_drmif.h
+@@ -179,6 +179,7 @@ enum fd_version {
+    FD_VERSION_VA_SIZE = 9,
+ };
+ enum fd_version fd_device_version(struct fd_device *dev);
++bool fd_device_is_kgsl(struct fd_device *dev);
+ void fd_device_disable_explicit_sync_heuristic(struct fd_device *dev);
+ 
+ bool fd_has_syncobj(struct fd_device *dev);
+diff --git a/src/freedreno/drm/freedreno_priv.h b/src/freedreno/drm/freedreno_priv.h
+index 3a243b6..ae85247 100644
+--- a/src/freedreno/drm/freedreno_priv.h
++++ b/src/freedreno/drm/freedreno_priv.h
+@@ -220,6 +220,8 @@ struct fd_device {
+ 
+    bool has_cached_coherent;
+ 
++   bool is_kgsl;
++
+    bool closefd; /* call close(fd) upon destruction */
+ 
+    bool disable_explicit_sync_heuristic;
+diff --git a/src/freedreno/drm/meson.build b/src/freedreno/drm/meson.build
+index 944ce83..1ac2f7c 100644
+--- a/src/freedreno/drm/meson.build
++++ b/src/freedreno/drm/meson.build
+@@ -65,6 +65,17 @@ if freedreno_kmds.contains('virtio')
+   libfreedreno_drm_link_with += libvdrm
+ endif
+ 
++libfreedreno_drm_kgsl_files = files(
++  'kgsl/kgsl_bo.c',
++  'kgsl/kgsl_device.c',
++  'kgsl/kgsl_pipe.c',
++  'kgsl/kgsl_priv.h',
++)
++if freedreno_kmds.contains('kgsl')
++  libfreedreno_drm_files += libfreedreno_drm_kgsl_files
++  libfreedreno_drm_flags += '-DHAVE_FREEDRENO_KGSL=1'
++endif
++
+ libfreedreno_drm = static_library(
+   'freedreno_drm',
+   [
+diff --git a/src/gallium/drivers/freedreno/freedreno_resource.c b/src/gallium/drivers/freedreno/freedreno_resource.c
+index 2b498f6..90fd668 100644
+--- a/src/gallium/drivers/freedreno/freedreno_resource.c
++++ b/src/gallium/drivers/freedreno/freedreno_resource.c
+@@ -1745,6 +1745,14 @@ fd_layout_resource_for_handle(struct fd_resource *rsc, struct winsys_handle *han
+    else
+       rsc->layout.pitchalign = MAX2(rsc->layout.pitchalign, 5);
+ 
++   if (is_a3xx(screen) && !(prsc->bind & PIPE_BIND_RENDER_TARGET) &&
++       handle->modifier != DRM_FORMAT_MOD_QCOM_COMPRESSED &&
++       rsc->layout.pitch0 & ((1u << rsc->layout.pitchalign) - 1)) {
++      unsigned align = ffs(rsc->layout.pitch0) - 1;
++      if (align >= 4)
++         rsc->layout.pitchalign = MIN2(rsc->layout.pitchalign, align);
++   }
++
+    if (rsc->layout.pitch0 < (prsc->width0 * rsc->layout.cpp) ||
+        fd_resource_pitch(rsc, 0) != rsc->layout.pitch0)
+       return false;
+diff --git a/src/gallium/drivers/freedreno/freedreno_screen.c b/src/gallium/drivers/freedreno/freedreno_screen.c
+index 0b84cfa..81d09eb 100644
+--- a/src/gallium/drivers/freedreno/freedreno_screen.c
++++ b/src/gallium/drivers/freedreno/freedreno_screen.c
+@@ -684,7 +684,10 @@ fd_init_screen_caps(struct fd_screen *screen)
+    caps->query_memory_info = get_memory_size(screen) != 0;
+ 
+    caps->uma = true;
+-   caps->memobj = fd_device_version(screen->dev) >= FD_VERSION_MEMORY_FD;
++   caps->memobj = fd_device_version(screen->dev) >= FD_VERSION_MEMORY_FD &&
++                  !fd_device_is_kgsl(screen->dev);
++   if (fd_device_is_kgsl(screen->dev))
++      caps->dmabuf = 1;
+    caps->native_fence_fd = fd_device_version(screen->dev) >= FD_VERSION_FENCE_FD;
+    caps->fence_signal = screen->has_syncobj;
+    caps->cull_distance = is_a6xx(screen);
+diff --git a/src/loader/loader.c b/src/loader/loader.c
+index 50426eb..cd17254 100644
+--- a/src/loader/loader.c
++++ b/src/loader/loader.c
+@@ -30,6 +30,8 @@
+ #include <errno.h>
+ #include <fcntl.h>
+ #include <sys/stat.h>
++#include <sys/ioctl.h>
++#include "util/detect_os.h"
+ #include <stdarg.h>
+ #include <stdio.h>
+ #include <stdbool.h>
+@@ -105,12 +107,36 @@ loader_open_device(const char *device_name)
+    return fd;
+ }
+ 
++bool
++loader_fd_is_kgsl(int fd)
++{
++#if DETECT_OS_LINUX
++   struct {
++      unsigned int device_id, chip_id, mmu_enabled, gmem_gpubaseaddr, gpu_id, gmem_sizebytes;
++   } info;
++   struct {
++      unsigned int type;
++      void *value;
++      unsigned int sizebytes;
++   } req = { 0x1, &info, sizeof(info) };
++
++   return ioctl(fd, _IOWR(0x09, 0x2, req), &req) == 0;
++#else
++   return false;
++#endif
++}
++
+ char *
+ loader_get_kernel_driver_name(int fd)
+ {
+    char *driver;
+    drmVersionPtr version = drmGetVersion(fd);
+ 
++   if (!version && loader_fd_is_kgsl(fd)) {
++      log_(_LOADER_DEBUG, "using driver kgsl for %d\n", fd);
++      return strdup("kgsl");
++   }
++
+    if (!version) {
+       log_(_LOADER_WARNING, "failed to get driver name for fd %d\n", fd);
+       return NULL;
+diff --git a/src/loader/loader.h b/src/loader/loader.h
+index a7a795c..846dd58 100644
+--- a/src/loader/loader.h
++++ b/src/loader/loader.h
+@@ -45,6 +45,9 @@ loader_open_device(const char *);
+ char *
+ loader_get_kernel_driver_name(int fd);
+ 
++bool
++loader_fd_is_kgsl(int fd);
++
+ int
+ loader_open_render_node_platform_device(const char * const drivers[],
+                                         unsigned int n_drivers);
+diff --git a/src/util/u_gralloc/u_gralloc_internal.c b/src/util/u_gralloc/u_gralloc_internal.c
+index b8bdfec..2784144 100644
+--- a/src/util/u_gralloc/u_gralloc_internal.c
++++ b/src/util/u_gralloc/u_gralloc_internal.c
+@@ -37,6 +37,12 @@ static const struct droid_yuv_format droid_yuv_formats[] = {
+    {HAL_PIXEL_FORMAT_YCbCr_420_888, YCbCr, 1, DRM_FORMAT_YUV420},
+    {HAL_PIXEL_FORMAT_YCbCr_420_888, YCrCb, 1, DRM_FORMAT_YVU420},
+    {HAL_PIXEL_FORMAT_YV12, YCrCb, 1, DRM_FORMAT_YVU420},
++   {HAL_PIXEL_FORMAT_YCrCb_420_SP, YCrCb, 2, DRM_FORMAT_NV21},
++   {0x109, YCbCr, 2, DRM_FORMAT_NV12},
++   {0x102, YCbCr, 2, DRM_FORMAT_NV12},
++   {0x7FA30C04, YCbCr, 2, DRM_FORMAT_NV12},
++   {0x7FA30C01, YCrCb, 2, DRM_FORMAT_NV21},
++   {0x112, YCrCb, 2, DRM_FORMAT_NV21},
+    /* HACK: See droid_create_image_from_prime_fds() and
+     * https://issuetracker.google.com/32077885. */
+    {HAL_PIXEL_FORMAT_IMPLEMENTATION_DEFINED, YCbCr, 2, DRM_FORMAT_NV12},
+diff --git a/src/util/u_gralloc/u_gralloc_qcom.c b/src/util/u_gralloc/u_gralloc_qcom.c
+index e8b82e5..6b158c6 100644
+--- a/src/util/u_gralloc/u_gralloc_qcom.c
++++ b/src/util/u_gralloc/u_gralloc_qcom.c
+@@ -43,6 +43,7 @@ static const char caf_gralloc_author[] = "Code Aurora Forum";
+ 
+ #define GRALLOC_MODULE_PERFORM_GET_STRIDE 2
+ #define GRALLOC_MODULE_PERFORM_GET_YUV_PLANE_INFO 7
++#define GRALLOC_MODULE_PERFORM_GET_YUV_PLANE_INFO_LEGACY 4
+ #define GRALLOC_MODULE_PERFORM_GET_UBWC_FLAG 9
+ 
+ static int
+@@ -58,6 +59,14 @@ fallback_gralloc_get_yuv_info(struct u_gralloc *gralloc,
+    ret = gr->perform(gr->perform_handle,
+                      GRALLOC_MODULE_PERFORM_GET_YUV_PLANE_INFO,
+                      hnd->handle, &ycbcr);
++   if (ret) {
++      memset(&ycbcr, 0, sizeof(ycbcr));
++      ret = gr->perform(gr->perform_handle,
++                        GRALLOC_MODULE_PERFORM_GET_YUV_PLANE_INFO_LEGACY,
++                        hnd->handle, &ycbcr);
++      if (!ret && ycbcr.chroma_step != 1 && ycbcr.chroma_step != 2)
++         ret = -EINVAL;
++   }
+    if (ret) {
+       /* HACK: See native_window_buffer_get_buffer_info() and
+        * https://issuetracker.google.com/32077885.*/
+@@ -68,6 +77,13 @@ fallback_gralloc_get_yuv_info(struct u_gralloc *gralloc,
+       return -EINVAL;
+    }
+ 
++   if (ycbcr.y) {
++      uintptr_t base = (uintptr_t)ycbcr.y;
++      ycbcr.y = NULL;
++      ycbcr.cb = (void *)((uintptr_t)ycbcr.cb - base);
++      ycbcr.cr = (void *)((uintptr_t)ycbcr.cr - base);
++   }
++
+    ret = bufferinfo_from_ycbcr(&ycbcr, hnd, out);
+    if (ret)
+       return ret;

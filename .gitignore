@@ -1,0 +1,16 @@
+# build outputs
+out/
+build/
+bin/
+obj/
+*.o
+*.class
+*.dex
+# fetched dependencies (deps/fetch.sh)
+deps/*/
+# generated from the user's phone (extract/extract.sh): never commit
+camera/include/
+# Mesa build
+gpu/mesa/out/
+gpu/mesa/stage/
+gpu/mesa/cross.ini

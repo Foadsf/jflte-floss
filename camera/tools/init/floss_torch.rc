@@ -1,0 +1,10 @@
+# FLOSS flashlight for the GT-I9505 (jflte): the FLOSS camera HAL (camera.msm8960.so,
+# module API 2.4 set_torch_mode) sets camera.floss.torch; init writes the max77693
+# torch LED. 6 = the board's torch current (board-jf_eur.c torch-sec1 .brightness 0x06).
+# Installed in /system/etc/init so the writes run in the init domain (sysfs_leds).
+# SPDX-License-Identifier: GPL-2.0-only
+on property:camera.floss.torch=1
+    write /sys/class/leds/torch-sec1/brightness 6
+
+on property:camera.floss.torch=0
+    write /sys/class/leds/torch-sec1/brightness 0

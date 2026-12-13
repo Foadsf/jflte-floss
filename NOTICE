@@ -1,0 +1,28 @@
+jflte-floss (working name)
+
+Licences: each source file carries an SPDX-License-Identifier; the texts are
+in LICENSES/. In short:
+  GPL-2.0-only       radio/, camera/ (except stubs/), audio/csd/, extract/,
+                     audio/acdb/tools/, gpu/ tests and tools
+  Apache-2.0         modem/, system/, sensors/, camera/stubs/, audio/acdb/
+                     (loader), usb/, tools/, build scripts
+  LGPL-2.1-or-later  gpu/c2d/
+  MIT                gpu/mesa/ (patch and KGSL backend for Mesa)
+  GPL-3.0-or-later   audio/aptx/ (libopenaptx, unchanged, plus shims)
+
+Third-party code included:
+  libopenaptx  Copyright (C) 2017 Aurelien Jacobs, (C) 2018-2021 Pali Rohár.
+               GPL-3.0-or-later; see audio/aptx/src/COPYING and README.
+
+Third-party sources fetched at build time (deps/fetch.sh), not included:
+  LineageOS android_kernel_samsung_jf (GPL-2.0) - kernel UAPI headers
+  AOSP libhardware, system/core, system/media (Apache-2.0) - HAL headers
+  LineageOS android_hardware_ril (Apache-2.0) - RIL headers
+  Mesa 26.3.2 (MIT and others) - built with gpu/mesa/mesa-kgsl-android.diff
+
+Interfaces implemented from, not copied: CAF c2d2.h (BSD-3-Clause),
+VLC modules/codec/omxil/qcom.c (LGPL-2.1+, tiled layout), libqmi (LGPL-2.1+,
+QMI message definitions).
+
+Not affiliated with or endorsed by LineageOS, Samsung, Qualcomm or Mesa.
+"aptX" is a trademark of Qualcomm; the name is used only to identify the codec.

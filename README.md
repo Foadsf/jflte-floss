@@ -1,6 +1,6 @@
 # jflte-floss: no proprietary code on the application processor of the Galaxy S4 (GT-I9505)
 
-> Working name. The project is not affiliated with LineageOS, Samsung or Qualcomm; it builds on LineageOS 18.1 and is named only to describe the hardware it supports.
+> The project is not affiliated with LineageOS, Samsung or Qualcomm; it builds on LineageOS 18.1 and is named only to describe the hardware it supports.
 
 This project replaces every proprietary userspace program and library that LineageOS 18.1 runs on the Samsung Galaxy S4 GT-I9505 (`jfltexx`; Qualcomm APQ8064 with an MDM9215 modem) with free software written from public sources. After it is installed, the Android side of the phone (the application processor) runs only free software, and the hardware still works: calls and data are still to be confirmed with a working SIM, but the radio, GPS, camera, GPU, audio and sensors all run.
 

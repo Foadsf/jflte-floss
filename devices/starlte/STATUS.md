@@ -28,6 +28,18 @@ Some files are shipped twice, as 32-bit and 64-bit builds, though only one bitne
 
 Gralloc, the hardware composer, the audio HAL and the video codecs are already built from Samsung's open-source Exynos code in this tree.
 
+## LineageOS 24 (Android 17)
+
+Since 2026-12-29 the reference phone runs an unofficial LineageOS 24.0 (kernel 4.9.337) without Magisk, with the same replacements written to `/vendor` by `module/install-vendor.sh`. 94 of the 99 proprietary files are byte-identical in that build; `libhfd`, `libexynoscamera3` (32- and 64-bit), `libsec-ril` and `libsec-ril-dsds` differ.
+
+| Check | Result |
+|---|---|
+| PIN through Android's own path (LockSettings, `gatekeeperd`, the free HAL, the secure world), test user | right PIN accepted, wrong PIN refused, right PIN accepted again; before and after a restart |
+| `gatekeeper/test_gatekeeper` | 32 checks, 0 failed |
+| After a restart with all 28 stock files removed | TEE daemon, keymaster, keystore, gatekeeper, fingerprint and Bluetooth services run; 3 cameras, 41 sensors, mobile network; no crash logged |
+
+If you replace the gatekeeper on a running system, restart `gatekeeperd` too. It keeps its handle to the old HAL process, and every PIN then fails with "verify transaction failed".
+
 ## Verified
 
 | Component | What was checked on the phone |
@@ -40,7 +52,7 @@ Gralloc, the hardware composer, the audio HAL and the video codecs are already b
 
 The secure world reports the wait but does not enforce it: a right password is accepted during it, with the stock library too. Android's framework enforces it.
 
-Not yet verified for the TEE client and the gatekeeper: unlocking with a PIN (gatekeeper) and enrolling or matching a fingerprint, which need someone at the phone.
+Not yet verified for the TEE client: enrolling or matching a fingerprint, which needs someone at the phone.
 
 **How the module installs the TEE client.** The daemon and the keymaster start before Magisk mounts module files: the keymaster even before `/data` is mounted, because the data encryption needs it. So on every boot the stock daemon runs for about 3 s and the keymaster runs on the stock library until boot completes. The module then switches both: `post-fs-data.sh` restarts the daemon from the module before the fingerprint, gatekeeper and DRM services start, and `service.sh` restarts the keymaster and keystore2 once boot has completed. A from-source build that installs these files in `/vendor` has no such window.
 

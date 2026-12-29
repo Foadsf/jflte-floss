@@ -51,4 +51,7 @@ file logging LineageOS/android_system_logging 0a02c4d13e882ec9b67dcb2cb3b135f086
 # (LineageOS hardware/samsung_slsi-linaro/exynos, lineage-22.2)
 sparse slsi-tee https://github.com/LineageOS/android_hardware_samsung_slsi-linaro_exynos \
     50f08975b7a03b49700899130f3b2e2bbfb1188b /tee/kinibi410/vendor/ClientLib/ /tee/kinibi410/vendor/Daemon/
+# Apache-2.0: gatekeeper HAL headers (LineageOS lineage-22.2)
+file libhardware LineageOS/android_hardware_libhardware dacf02aee46f447338f46ad111c55d885e3446b2 \
+    include_all/hardware/hardware.h include_all/hardware/gatekeeper.h include_all/hardware/hw_auth_token.h
 echo "deps ready"

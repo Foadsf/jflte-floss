@@ -1,4 +1,4 @@
-# Status: Galaxy S9 SM-G960F (`starlte`), 2026-12-13
+# Status: Galaxy S9 SM-G960F (`starlte`), 2026-12-29
 
 Reference device: one SM-G960F running /e/OS 4.3 (Android 15, built on LineageOS 22), rooted with Magisk. The Android 15 device trees for this phone are maintained by /e/ (`e/devices/android_device_samsung_{starlte,exynos9810-common}`, branch `a15`); official LineageOS support ended at 20. The replacements install as a Magisk module, so they work on any LineageOS 22-based build for this phone without changing `/vendor`.
 
@@ -18,12 +18,13 @@ Some files are shipped twice, as 32-bit and 64-bit builds, though only one bitne
 | Sensors (`sensors.sensorhub`, `.bio`, `.grip`, `libflicker`) | 7 | | 3: 32-bit copies | 4 |
 | Radio: `cbd`, `rild`, `libsec-ril`, helpers | 15 | | 1: 32-bit copy | 14 |
 | GPS: `gpsd`, `lhd`, GNSS HAL, `libwrappergps` | 9 | | 1: 32-bit copy | 8 |
-| Keymaster, Gatekeeper | 7 | | 1: 32-bit Gatekeeper | 6 |
+| Gatekeeper | 2 | 1: free HAL module (`gatekeeper/`) | 1: 32-bit copy | 0 |
+| Keymaster | 5 | | | 5 |
 | TEE client (`mcDriverDaemon`, `libMcClient`) | 3 | 3: Trustonic's BSD-licensed Kinibi 410 sources, ported to this kernel's driver API (`tee/`) | | 0 |
 | Widevine DRM | 4 | | | 4 |
 | GPU: Mali OpenGL ES / Vulkan | 4 | | | 4 |
 | Audio: sound trigger, Dolby effect | 5 | | | 5 |
-| **Total** | **99** | **4** | **28** | **67** |
+| **Total** | **99** | **5** | **28** | **66** |
 
 Gralloc, the hardware composer, the audio HAL and the video codecs are already built from Samsung's open-source Exynos code in this tree.
 
@@ -35,8 +36,11 @@ Gralloc, the hardware composer, the audio HAL and the video codecs are already b
 | Hidden files (28) | After a reboot with all 28 hidden: the same HAL processes run as before, 41 sensors, 3 cameras and the fingerprint sensor are listed, the radio is in service, and GPS daemons run. |
 
 | TEE client | The secure world (Kinibi 400C) accepts the free daemon and library: the daemon runs in the `tee` SELinux domain, loads the four start-up secure drivers and serves TA loading and the authentication token. Keymaster: keys made with the stock client still sign and verify, new keys work. Fingerprint, gatekeeper and DRM services open their TEE sessions through the free library. Widevine reports the same as stock (L3; L1 needs a factory keybox this phone's build does not have). Every check gave the same result as the stock client, including the failures. |
+| Gatekeeper | `gatekeeper/test_gatekeeper` runs the stock and the free library against the phone's secure world with a made-up user: password handles made by one are accepted by the other, tokens carry the same user and authenticator IDs, wrong passwords, damaged handles and re-enrolment with a wrong old password are refused, and nine-step failure sequences give identical answers. `gatekeeper/test_reboot`: after four failures and a reboot, the fifth asks for a 30 s wait with both libraries, and does not with a build that stores an empty failure record. After a reboot with module 0.6 the gatekeeper service runs on the free library. |
 
-Not yet verified for the TEE client: unlocking with a PIN (gatekeeper) and enrolling or matching a fingerprint, which need someone at the phone.
+The secure world reports the wait but does not enforce it: a right password is accepted during it, with the stock library too. Android's framework enforces it.
+
+Not yet verified for the TEE client and the gatekeeper: unlocking with a PIN (gatekeeper) and enrolling or matching a fingerprint, which need someone at the phone.
 
 **How the module installs the TEE client.** The daemon and the keymaster start before Magisk mounts module files: the keymaster even before `/data` is mounted, because the data encryption needs it. So on every boot the stock daemon runs for about 3 s and the keymaster runs on the stock library until boot completes. The module then switches both: `post-fs-data.sh` restarts the daemon from the module before the fingerprint, gatekeeper and DRM services start, and `service.sh` restarts the keymaster and keystore2 once boot has completed. A from-source build that installs these files in `/vendor` has no such window.
 

@@ -8,6 +8,8 @@
 - **The running kernel's Trustonic driver** (GPL-2.0, /e/ `android_kernel_samsung_exynos9810` commit `5c52154e5c21`, `drivers/gud/gud-exynos9810`): the ioctl structures of driver API 6.3. The diff changes the 7.0 structures to match: a `client_fd` field in six ioctl structures, no UUID in `mc_admin_load_info`, and no key-SO loading ioctl.
 - **/e/ device trees** for this phone (`a15` branch): the list of proprietary files, and which HALs are already built from source.
 
+- **LineageOS `android_hardware_libhardware`** (Apache-2.0): the gatekeeper HAL headers, pinned in `deps/fetch.sh`.
+
 ## Facts learned from the stock binaries
 
 Static analysis only (Ghidra), for interoperability. No decompiled code is included.
@@ -17,7 +19,14 @@ Static analysis only (Ghidra), for interoperability. No decompiled code is inclu
 - The module maker is read with the Broadcom vendor command 0xFC0A: subcommand 0x04 (read memory), 32-bit address 0x0065112B. The first return byte selects the patch file: 0x22 is Murata (`bcm4361B2_murata.hcd`), 0x33 is Semco (`bcm4361B2_semco.hcd`).
 - Settings: UART 3 Mbaud after a 115200 baud download; 100 ms firmware settlement delay; sleep mode 1 with host and controller idle thresholds of 24; low-power idle timeout 1.5 s; SCO over I2S/PCM as clock slave (8 kHz with a 256 kHz clock for narrowband, 16 kHz with 512 kHz for wideband).
 
-The result was compared on the phone with the stock library: the same firmware file is chosen, and the controller then reports the same version and buffer sizes.
+**`gatekeeper.exynos9810.so`** (read with [binspec](https://github.com/Foadsf/binspec) 0.9.1)
+- The trusted application is `08130000000000000000000000000000.tlbin`, opened with `mcOpenTrustlet` and SPID 0xfffffffd, with an 80-byte control block.
+- Control block: command at 0 (1 enrol, 2 verify), result at 4, user ID at 16, boot-time clock in ms at 48. Enrol: old handle 20, old password 28, new password 36, new handle 56, wait 64, record 68. Verify: challenge 24, handle 32, password 40, token 56, wait 64, re-enrol flag 68, record 72. Buffers are given as a secure-world address and, except the record, a length.
+- One shared buffer in 1 KiB slots: old handle, record, old password, new password, new handle for enrol; handle, record, password, token for verify.
+- Password handles are 58 bytes, tokens 69, passwords at most 100.
+- The failure record is 108 bytes, stored in `/efs/TEE/gk_context_<uid>` and `gk_context_sub_<uid>` (hexadecimal user ID); verify passes both copies one after the other, and writes the first returned record to both.
+
+The Bluetooth result was compared on the phone with the stock library: the same firmware file is chosen, and the controller then reports the same version and buffer sizes.
 
 ## AI assistance
 

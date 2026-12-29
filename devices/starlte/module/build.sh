@@ -4,8 +4,9 @@
 set -eu
 cd "$(dirname "$0")"
 VERSION=${VERSION:-0.1}; VERSIONCODE=${VERSIONCODE:-1}
-rm -rf build && mkdir -p build/m/system/vendor/lib64 build/m/system/vendor/lib build/m/system/vendor/bin
+rm -rf build && mkdir -p build/m/system/vendor/lib64/hw build/m/system/vendor/lib build/m/system/vendor/bin
 cp ../bluetooth/build/libbt-vendor.so build/m/system/vendor/lib64/
+cp ../gatekeeper/build/gatekeeper.exynos9810.so build/m/system/vendor/lib64/hw/
 cp ../tee/build/lib64/libMcClient.so build/m/system/vendor/lib64/
 cp ../tee/build/lib/libMcClient.so build/m/system/vendor/lib/
 cp ../tee/build/bin/mcDriverDaemon build/m/system/vendor/bin/

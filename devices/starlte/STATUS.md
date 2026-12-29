@@ -1,4 +1,4 @@
-# Status: Galaxy S9 SM-G960F (`starlte`), 2026-12-29
+# Status: Galaxy S9 SM-G960F (`starlte`), 2026-12-30
 
 Reference device: one SM-G960F running /e/OS 4.3 (Android 15, built on LineageOS 22), rooted with Magisk. The Android 15 device trees for this phone are maintained by /e/ (`e/devices/android_device_samsung_{starlte,exynos9810-common}`, branch `a15`); official LineageOS support ended at 20. The replacements install as a Magisk module, so they work on any LineageOS 22-based build for this phone without changing `/vendor`.
 
@@ -15,7 +15,7 @@ Some files are shipped twice, as 32-bit and 64-bit builds, though only one bitne
 | Camera HAL and its helpers | 22 | | 10: the 64-bit copies (the camera provider is 32-bit), and the 32-bit `libvkmanager_vendor` (only the 64-bit radio uses it) | 12 |
 | Samsung IVA / OpenVX (camera image processing) | 8 | | 4: 64-bit copies | 4 |
 | Fingerprint (`libbauthserver` and sensor libraries) | 12 | | 6: 32-bit copies (the fingerprint HAL is 64-bit) | 6 |
-| Sensors (`sensors.sensorhub`, `.bio`, `.grip`, `libflicker`) | 7 | | 3: 32-bit copies | 4 |
+| Sensors (`sensors.sensorhub`, `.bio`, `.grip`, `libflicker`) | 7 | 4: one free HAL module (`sensors/`), LineageOS 24 only | 3: 32-bit copies | 0 |
 | Radio: `cbd`, `rild`, `libsec-ril`, helpers | 15 | | 1: 32-bit copy | 14 |
 | GPS: `gpsd`, `lhd`, GNSS HAL, `libwrappergps` | 9 | | 1: 32-bit copy | 8 |
 | Gatekeeper | 2 | 1: free HAL module (`gatekeeper/`) | 1: 32-bit copy | 0 |
@@ -23,8 +23,10 @@ Some files are shipped twice, as 32-bit and 64-bit builds, though only one bitne
 | TEE client (`mcDriverDaemon`, `libMcClient`) | 3 | 3: Trustonic's BSD-licensed Kinibi 410 sources, ported to this kernel's driver API (`tee/`) | | 0 |
 | Widevine DRM | 4 | | | 4 |
 | GPU: Mali OpenGL ES / Vulkan | 4 | | | 4 |
-| Audio: sound trigger, Dolby effect | 5 | | | 5 |
-| **Total** | **99** | **5** | **28** | **66** |
+| Audio: sound trigger, Dolby effect, speaker tuning | 5 | | 3 on LineageOS 24: hotword library, Dolby effect, 64-bit speaker tuning | 2 |
+| **Total on LineageOS 24** | **99** | **9** | **31** | **59** |
+
+The Magisk module for LineageOS 22 has neither the sensors module nor the three audio removals: 5 replaced, 28 hidden, 66 left.
 
 Gralloc, the hardware composer, the audio HAL and the video codecs are already built from Samsung's open-source Exynos code in this tree.
 
@@ -36,7 +38,9 @@ Since 2026-12-29 the reference phone runs an unofficial LineageOS 24.0 (kernel 4
 |---|---|
 | PIN through Android's own path (LockSettings, `gatekeeperd`, the free HAL, the secure world), test user | right PIN accepted, wrong PIN refused, right PIN accepted again; before and after a restart |
 | `gatekeeper/test_gatekeeper` | 32 checks, 0 failed |
-| After a restart with all 28 stock files removed | TEE daemon, keymaster, keystore, gatekeeper, fingerprint and Bluetooth services run; 3 cameras, 41 sensors, mobile network; no crash logged |
+| After a restart with all stock files removed | TEE daemon, keymaster, keystore, gatekeeper, fingerprint, sensor and audio services run; 3 cameras, mobile network; playback and both microphones work |
+| Sensors | All 32 of the free module's sensors are listed; rates, values and what was not checked are in `sensors/NOTES.md`. Samsung's SContext is left out: nothing here uses it |
+| TEE daemon | Three rounds of three SIGTERMs: clean restart. Before the fix the second signal made it abort |
 
 If you replace the gatekeeper on a running system, restart `gatekeeperd` too. It keeps its handle to the old HAL process, and every PIN then fails with "verify transaction failed".
 

@@ -10,6 +10,8 @@ cp ../gatekeeper/build/gatekeeper.exynos9810.so build/m/system/vendor/lib64/hw/
 cp ../tee/build/lib64/libMcClient.so build/m/system/vendor/lib64/
 cp ../tee/build/lib/libMcClient.so build/m/system/vendor/lib/
 cp ../tee/build/bin/mcDriverDaemon build/m/system/vendor/bin/
+# Only for install-vendor.sh: tested on LineageOS 24, not in the Magisk zip.
+mkdir -p build/los24/lib64 && cp ../sensors/build/sensors.sensorhub.so build/los24/lib64/
 sed -e "s/@VERSION@/$VERSION/" -e "s/@VERSIONCODE@/$VERSIONCODE/" module.prop.in > build/m/module.prop
 cp customize.sh hide.txt post-fs-data.sh service.sh build/m/
 mkdir -p build/m/licenses && cp ../tee/NOTICE.trustonic build/m/licenses/

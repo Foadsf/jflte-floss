@@ -1,0 +1,14 @@
+# Further stock files that install-vendor.sh removes on LineageOS 24. Checked on 2026-12-30: no process, library, program
+# or configuration file on the phone refers to them, apart from what is named below.
+
+# Hotword detection ("Hi Bixby"): nothing refers to it
+lib/libaudio_soundtrigger.so
+# Speaker tuning, 64-bit copy: only the 32-bit audio HAL uses it, through lib/soundfx/libexynos9810_soundbooster.so
+lib64/lib_SoundBooster_ver900.so
+# Dolby effect: loaded only because audio_effects.xml lists it, and no app uses it. install-vendor.sh takes the entry out.
+lib/soundfx/libswdap.so
+# Optical and grip sensors: the free sensors.sensorhub.so drives them too. install-vendor.sh takes them out of hals.conf.
+lib64/sensors.bio.so
+lib64/sensors.grip.so
+# Mains flicker detection: only sensors.bio.so used it
+lib64/libflicker.so

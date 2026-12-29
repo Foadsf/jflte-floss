@@ -26,6 +26,9 @@ Static analysis only (Ghidra), for interoperability. No decompiled code is inclu
 - Password handles are 58 bytes, tokens 69, passwords at most 100.
 - The failure record is 108 bytes, stored in `/efs/TEE/gk_context_<uid>` and `gk_context_sub_<uid>` (hexadecimal user ID); verify passes both copies one after the other, and writes the first returned record to both.
 
+**`sensors.sensorhub.so`, `sensors.bio.so`, `sensors.grip.so`**, and the MAX86915 driver in the kernel image
+- Everything learned is written down in `sensors/SPEC.md`, each fact with its source. The code was written from that text and the kernel source (GPL-2.0, /e/ `android_kernel_samsung_exynos9810`).
+
 The Bluetooth result was compared on the phone with the stock library: the same firmware file is chosen, and the controller then reports the same version and buffer sizes.
 
 ## AI assistance

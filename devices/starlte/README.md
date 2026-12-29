@@ -11,6 +11,7 @@ Exynos 9810, Mali-G72 GPU, Shannon modem, Broadcom BCM4361 Wi-Fi/Bluetooth and B
 | `bluetooth/` | `libbt-vendor.so`: LineageOS `libbt` with `vnd_starlte.txt` and `libbt-starlte.diff` (module-maker detection, ROM-name mapping, LPM timeout) | Apache-2.0 |
 | `tee/` | `mcDriverDaemon`, `libMcClient.so` (32- and 64-bit): Trustonic's Kinibi 410 TEE client from LineageOS, with `kinibi410-api63.diff` porting it to the S9 kernel driver's API 6.3 | BSD-3-Clause |
 | `gatekeeper/` | `gatekeeper.exynos9810.so`: lock-screen password checks through the secure world, with two on-phone tests | Apache-2.0 |
+| `sensors/` | `sensors.sensorhub.so`, `sensors.bio.so`, `sensors.grip.so` and `libflicker.so`: one HAL module for all sensors, with a test for the PC. All four LED channels of the optical sensor work at once, at up to 800 Hz (stock: two, at 100 Hz) | Apache-2.0 |
 | `module/` | Magisk module that installs the replacements and hides stock files without changing `/vendor`, and `install-vendor.sh`, which does it without Magisk | Apache-2.0 |
 | `deps/` | `fetch.sh` fetches pinned public sources (LineageOS `libbt`, Bluetooth, libcutils and liblog headers) | Apache-2.0 |
 
@@ -22,6 +23,7 @@ Requirements: Linux x86-64, Android NDK 28.2.13676358 (`NDK=` to override), bash
 bluetooth/build.sh
 tee/build.sh
 gatekeeper/build.sh    # after tee/build.sh
+sensors/build.sh       # "test" also runs its test on the PC
 VERSION=0.6 VERSIONCODE=6 module/build.sh   # module/build/floss-starlte.zip
 ```
 

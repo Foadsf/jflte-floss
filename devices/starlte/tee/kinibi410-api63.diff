@@ -122,7 +122,7 @@ index c94e15d..00982cd 100644
  
  /*
 diff --git a/Daemon/src/MobiCoreDriverDaemon.cpp b/Daemon/src/MobiCoreDriverDaemon.cpp
-index 17b5db0..2f1bffa 100644
+index 17b5db0..2130fee 100644
 --- a/Daemon/src/MobiCoreDriverDaemon.cpp
 +++ b/Daemon/src/MobiCoreDriverDaemon.cpp
 @@ -49,7 +49,7 @@
@@ -134,15 +134,33 @@ index 17b5db0..2f1bffa 100644
  #include "PrivateRegistry.h"    // setSearchPaths
  #include "IService.h"
  #include "SecureWorld.h"
-@@ -353,7 +353,7 @@ int main(int argc, char* args[]) {
+@@ -222,6 +222,14 @@ int main(int argc, char* args[]) {
+     sigset_t sigs_to_block;
+     ::sigemptyset(&sigs_to_block);
+     ::sigaddset(&sigs_to_block, SIGUSR1);
++    /* The termination handler joins threads, so it must run in the main thread
++     * only: a second SIGTERM would go to a thread that then joins itself. */
++    sigset_t termination_sigs;
++    ::sigemptyset(&termination_sigs);
++    ::sigaddset(&termination_sigs, SIGINT);
++    ::sigaddset(&termination_sigs, SIGTERM);
++    ::sigaddset(&termination_sigs, SIGUSR2);
++    ::pthread_sigmask(SIG_BLOCK, &termination_sigs, NULL);
+     ::pthread_sigmask(SIG_BLOCK, &sigs_to_block, NULL);
+ 
+     // Process termination action
+@@ -353,8 +361,10 @@ int main(int argc, char* args[]) {
              LOG_I("Daemon running");
  
  	    /* ExySp : MCD Sync */
 -	    property_set("vendor.sys.mobicoredaemon.enable", "true");
 +	    __system_property_set("vendor.sys.mobicoredaemon.enable", "true");
  
++	    // All threads run: take termination signals from here on
++	    ::pthread_sigmask(SIG_UNBLOCK, &termination_sigs, NULL);
  	    secure_world.wait();
              LOG_I("Daemon stopping");
+         }
 diff --git a/Daemon/src/SecureWorld.cpp b/Daemon/src/SecureWorld.cpp
 index e019140..96ff427 100644
 --- a/Daemon/src/SecureWorld.cpp

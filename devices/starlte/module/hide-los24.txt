@@ -39,3 +39,6 @@ etc/init/vendor.samsung.hardware.security.widevine.keyprovisioning@1.0-service.r
 lib/libexynoscamera3.so
 lib/libhfd.so
 lib/libcnn.so
+# The two libraries behind Samsung's keymaster module; keymaster/ is one file and does not need them
+lib64/libkeymaster2_mdfpp.so
+lib64/libkeymaster_helper_vendor.so

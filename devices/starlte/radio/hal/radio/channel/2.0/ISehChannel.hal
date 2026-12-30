@@ -1,0 +1,12 @@
+// SPDX-License-Identifier: Apache-2.0
+package vendor.samsung.hardware.radio.channel@2.0;
+
+import ISehChannelCallback;
+
+/** Bytes between the radio daemon and one client. The names registered on this phone are imsd, imsd2, epdgd and epdgd2. */
+interface ISehChannel {
+    /** Set who gets the bytes that come back. */
+    setCallback(ISehChannelCallback callback);
+
+    oneway send(vec<uint8_t> data);
+};

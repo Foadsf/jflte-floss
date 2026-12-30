@@ -32,19 +32,17 @@ Gralloc, the hardware composer, the audio HAL and the video codecs are already b
 
 Since 2026-12-29 the reference phone runs an unofficial LineageOS 24.0 (kernel 4.9.337) without Magisk, with the replacements written to `/vendor` by `module/install-vendor.sh`.
 
-**22 closed files that run on the application processor are left in `/vendor`:**
+**14 closed files that run on the application processor are left in `/vendor`:**
 
 | Area | Left | Files |
 |---|---|---|
-| Radio | 6 | `cbd`, `libril`, `libsec-ril-impl`, `libsec-ril-dsds-impl`, the `radio.bridge` and `radio.channel` interface libraries |
-| GPS | 5 | `gpsd`, `lhd`, `gps.default`, `android.hardware.gnss@2.0-impl`, `libwrappergps` |
-| Keymaster | 3 | `keystore.mdfpp`, `libkeymaster2_mdfpp`, `libkeymaster_helper_vendor` |
+| Radio | 4 | `cbd`, `libril`, `libsec-ril-impl`, `libsec-ril-dsds-impl` |
+| GPS | 4 | `gpsd`, `lhd`, `gps.default`, `android.hardware.gnss@2.0-impl` |
 | Widevine DRM | 3 | service, `libwvhidl`, `liboemcrypto`. DRM cannot be replaced by free code, only removed |
-| Fingerprint | 2 | `libbauthserver`, `libbauthtzcommon` |
+| Fingerprint | 1 | `libbauthserver` |
 | GPU | 2 | `libGLES_mali`, 32- and 64-bit |
-| Audio | 1 | speaker tuning, `lib_SoundBooster_ver900` |
 
-On 2026-12-30 this went from 61 to 22: 23 replaced (`helpers/`, `camera/`), 16 removed because nothing on the phone uses them (reasons in `module/hide-los24.txt`). An earlier version of this page said 59; that number was derived from the Android 15 file list, and the count is now taken from the phone's `/vendor`.
+On 2026-12-30 this went from 61 to 14: 29 replaced (`helpers/`, `camera/`, `sound/`, `radio/`, `gnss/`, `fingerprint/`, `keymaster/`), 18 removed because nothing on the phone uses them any more (reasons in `module/hide-los24.txt`). An earlier version of this page said 59; that number was derived from the Android 15 file list, and the count is now taken from the phone's `/vendor`.
 
 Not in these numbers: this LineageOS build also has 13 closed libraries and Samsung's camera app in `/system_ext`.
 
@@ -59,6 +57,11 @@ Not in these numbers: this LineageOS build also has 13 closed libraries and Sams
 | GNSS service | First fix after 6.2 s, 11 satellites, raw measurements |
 | Cameras after the change | 1080p at 60 fps (rear) and 30 fps (front), 12 MP JPEG, no lost frames; the Vulkan filter on live frames is exact |
 | Free camera library (`camera/`) | See the next section |
+| Keys (`keymaster/`) | The phone starts and decrypts its storage with the free module. On a test user: file names stay encrypted after the user is stopped, a wrong PIN leaves them so, the right PIN opens them. Keys made by the stock and the free module work in the other; details in `keymaster/NOTES.md` |
+| Speaker tuning (`sound/`) | Noise played through the speaker and recorded with the phone's own microphone: free and stock within 0.5 dB in every octave from 125 Hz to 16 kHz (two stock runs: 0.2 dB). Not yet judged by ear |
+| Radio interface libraries (`radio/`) | Same calls, parcels and answers as stock in `run_test.sh`; `rild` registers all its interfaces with them and the phone was on the network 67 s after a restart |
+| Fingerprint client (`fingerprint/`) | Same calls and buffers as stock with a pretended secure world, 12 of 12 deliberate mistakes noticed; the service starts with the same log as with the stock file. No finger was enrolled |
+| GPS to modem library (`gnss/`) | Same bytes as stock in 58048 steps; `gpsd` loads it and runs. Assistance data over a real network was not checked |
 | TEE daemon | Three rounds of three SIGTERMs: clean restart. Before the fix the second signal made it abort |
 
 **Known problem of this LineageOS build, for the stock camera library only: it gets no motion data.** The free library does not ask for any. Its SELinux policy does not let the camera service pass a binder object to `system_server` (`avc: denied { transfer }`), so the sensor service cannot send it gyroscope, light or flicker readings. The stock library fails the same way. The other sensor users have the rule; `binder_call(hal_camera_default, system_server)` is missing in the device policy.
@@ -82,11 +85,11 @@ Also checked with the free library: manual exposure, gain, both lens openings (f
 
 Both cameras together work at 1080p30 (30 s, no frame lost), as with the stock library. With 60 fps asked of both, the processor stops too, but the library's watchdog restarts the camera service and the next opening works; the stock library was not tried there. **Do not run the front camera at 1080p together with the rear one at 12 MP.** With the free library the camera processor stops answering and the camera stays dead until the phone is restarted; with the stock library the kernel crashes and the phone restarts by itself. The cause is below the library, in the kernel driver or the processor's firmware.
 
-Not in it: Samsung's own processing (night and HDR merging, beauty, face detection by the closed libraries), so photos in poor light can be noisier than with Samsung's camera app, which is not supported. Not checked: whether the flash fires for a photo, a camera app and video recording in it, and runs longer than 30 s.
+Not in it: Samsung's own processing (night and HDR merging, beauty, face detection by the closed libraries), so photos in poor light can be noisier than with Samsung's camera app, which is not supported. The flash, a camera app and video recording in it were checked by hand. Not checked: runs longer than 30 s.
 
 Two build settings matter, and nothing reports an error without them. `USE_RAW_REVERSE_PROCESSING` with `USE_HW_RAW_REVERSE_PROCESSING` selects the processor's tuning for raw pictures; without it the raw values follow a curve. `paf_mode` must be on; without phase detection, continuous focus settles in the wrong place.
 
-Not yet checked: a phone call, and enrolling a fingerprint.
+Not yet checked: a phone call, and enrolling a fingerprint. The radio log repeats `IO channel write error`: `rild` offers its data to Samsung's calling service `imsd`, which LineageOS does not have.
 
 If you replace the gatekeeper on a running system, restart `gatekeeperd` too. It keeps its handle to the old HAL process, and every PIN then fails with "verify transaction failed".
 

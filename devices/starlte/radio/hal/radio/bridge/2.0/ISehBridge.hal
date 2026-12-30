@@ -1,0 +1,12 @@
+// SPDX-License-Identifier: Apache-2.0
+package vendor.samsung.hardware.radio.bridge@2.0;
+
+import ISehBridgeIndication;
+import ISehBridgeResponse;
+
+/** Raw vendor requests, one object per SIM slot (slot1, slot2). The argument names are guesses. */
+interface ISehBridge {
+    setResponseFunctions(ISehBridgeResponse response, ISehBridgeIndication indication);
+
+    oneway sendRequestRaw(int32_t serial, vec<uint8_t> data, int32_t slot);
+};

@@ -1,0 +1,6 @@
+# SHA-256 of Samsung's own .hal files, as their libraries answer to getHashChain (see NOTES.md). The files in hal/ are not the same text, so build.sh puts these values into the generated code.
+40d3a047970f280f637b88e26274c8b5831374864a899090e02847f5c95e088e vendor.samsung.hardware.radio.channel@2.0::ISehChannel
+1b89d6a54d500edb566e7e302c2494c3af8ec7dc208a379e96314c4e25352e8f vendor.samsung.hardware.radio.channel@2.0::ISehChannelCallback
+0bbe470b5797f80c5afea78285c7bb1e719cd7f5458540e3bffda582f3ce7838 vendor.samsung.hardware.radio.bridge@2.0::ISehBridge
+3ab5531dd92ea56d755d7884695b42aac1b98afb52db01f7412379f02bfb29bb vendor.samsung.hardware.radio.bridge@2.0::ISehBridgeIndication
+df2d3f943e77b4a202a1b3717d9237cd53becedd25726b7a19a14b4944d13388 vendor.samsung.hardware.radio.bridge@2.0::ISehBridgeResponse

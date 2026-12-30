@@ -1,0 +1,12 @@
+// SPDX-License-Identifier: Apache-2.0
+package vendor.samsung.hardware.radio.bridge@2.0;
+
+import android.hardware.radio@1.0::RadioIndicationType;
+
+interface ISehBridgeIndication {
+    oneway hookRaw(RadioIndicationType type, vec<uint8_t> data, int32_t slot);
+
+    openFd(string path, int32_t flags, int32_t mode) generates (handle fd);
+
+    oneway execute(string command);
+};

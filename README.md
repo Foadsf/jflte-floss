@@ -20,7 +20,7 @@ Why: a phone you own should do everything its hardware can, for as long as the h
 | Device | Codename | SoC | LineageOS | Status |
 |---|---|---|---|---|
 | Galaxy S4 GT-I9505 | [`jflte`](devices/jflte/README.md) | Qualcomm APQ8064 + MDM9215 | 18.1 | **Alpha.** All 84 proprietary files replaced; everything runs. Calls, SMS and data are not yet verified (see [STATUS](devices/jflte/STATUS.md)). |
-| Galaxy S9 SM-G960F, SM-G960F/DS, SM-G960N | [`starlte`](devices/starlte/README.md) | Samsung Exynos 9810 | 24 (Android 17); 22 with fewer replacements | **In progress.** 14 closed files left in `/vendor`; calls and fingerprint not yet checked (see [STATUS](devices/starlte/STATUS.md)). |
+| Galaxy S9 SM-G960F, SM-G960F/DS, SM-G960N | [`starlte`](devices/starlte/README.md) | Samsung Exynos 9810 | 24 (Android 17); 22 with fewer replacements | **In progress.** 13 closed files left in `/vendor`; calls and fingerprint not yet checked (see [STATUS](devices/starlte/STATUS.md)). |
 
 Snapdragon US models (SM-G960U and similar) have locked bootloaders and can't run LineageOS.
 

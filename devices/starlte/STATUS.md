@@ -32,17 +32,17 @@ Gralloc, the hardware composer, the audio HAL and the video codecs are already b
 
 Since 2026-12-29 the reference phone runs an unofficial LineageOS 24.0 (kernel 4.9.337) without Magisk, with the replacements written to `/vendor` by `module/install-vendor.sh`.
 
-**14 closed files that run on the application processor are left in `/vendor`:**
+**13 closed files that run on the application processor are left in `/vendor`:**
 
 | Area | Left | Files |
 |---|---|---|
 | Radio | 4 | `cbd`, `libril`, `libsec-ril-impl`, `libsec-ril-dsds-impl` |
-| GPS | 4 | `gpsd`, `lhd`, `gps.default`, `android.hardware.gnss@2.0-impl` |
+| GPS | 3 | `gpsd`, `lhd`, `gps.default` |
 | Widevine DRM | 3 | service, `libwvhidl`, `liboemcrypto`. DRM cannot be replaced by free code, only removed |
 | Fingerprint | 1 | `libbauthserver` |
 | GPU | 2 | `libGLES_mali`, 32- and 64-bit |
 
-On 2026-12-30 this went from 61 to 14: 29 replaced (`helpers/`, `camera/`, `sound/`, `radio/`, `gnss/`, `fingerprint/`, `keymaster/`), 18 removed because nothing on the phone uses them any more (reasons in `module/hide-los24.txt`). An earlier version of this page said 59; that number was derived from the Android 15 file list, and the count is now taken from the phone's `/vendor`.
+On 2026-12-30 this went from 61 to 13: 30 replaced (`helpers/`, `camera/`, `sound/`, `radio/`, `gnss/`, `gnss-hal/`, `fingerprint/`, `keymaster/`), 18 removed because nothing on the phone uses them any more (reasons in `module/hide-los24.txt`). An earlier version of this page said 59; that number was derived from the Android 15 file list, and the count is now taken from the phone's `/vendor`.
 
 Not in these numbers: this LineageOS build also has 13 closed libraries and Samsung's camera app in `/system_ext`.
 
@@ -62,6 +62,7 @@ Not in these numbers: this LineageOS build also has 13 closed libraries and Sams
 | Radio interface libraries (`radio/`) | Same calls, parcels and answers as stock in `run_test.sh`; `rild` registers all its interfaces with them and the phone was on the network 67 s after a restart |
 | Fingerprint client (`fingerprint/`) | Same calls and buffers as stock with a pretended secure world, 12 of 12 deliberate mistakes noticed; the service starts with the same log as with the stock file. No finger was enrolled |
 | GPS to modem library (`gnss/`) | Same bytes as stock in 58048 steps; `gpsd` loads it and runs. Assistance data over a real network was not checked |
+| GPS interface library (`gnss-hal/`) | Same calls and callbacks as stock with an invented GPS driver, 10 of 10 deliberate mistakes noticed. With the real receiver, one run each: first fix after 5.2 s, 11 satellites and raw measurements with both |
 | TEE daemon | Three rounds of three SIGTERMs: clean restart. Before the fix the second signal made it abort |
 
 **Known problem of this LineageOS build, for the stock camera library only: it gets no motion data.** The free library does not ask for any. Its SELinux policy does not let the camera service pass a binder object to `system_server` (`avc: denied { transfer }`), so the sensor service cannot send it gyroscope, light or flicker readings. The stock library fails the same way. The other sensor users have the rule; `binder_call(hal_camera_default, system_server)` is missing in the device policy.

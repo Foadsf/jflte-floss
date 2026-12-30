@@ -9,6 +9,7 @@ obj/
 # fetched dependencies (deps/fetch.sh)
 /devices/*/deps/*/
 /devices/*/radio/src/
+/devices/*/gnss-hal/src/
 /devices/*/radio/tools/
 # generated from the user's phone (extract/extract.sh): never commit
 /devices/*/camera/include/

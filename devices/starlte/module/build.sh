@@ -15,7 +15,7 @@ mkdir -p build/los24 && cp -r ../helpers/build/bin ../helpers/build/lib ../helpe
 mkdir -p build/los24/lib/hw && cp ../camera/build/camera.exynos9810.so build/los24/lib/hw/
 cp ../sound/build/lib/lib_SoundBooster_ver900.so build/los24/lib/
 cp ../gnss/build/libwrappergps.so ../fingerprint/build/libbauthtzcommon.so ../radio/build/lib64/*.so build/los24/lib64/
-mkdir -p build/los24/lib64/hw && cp ../keymaster/build/keystore.mdfpp.so build/los24/lib64/hw/
+mkdir -p build/los24/lib64/hw && cp ../keymaster/build/keystore.mdfpp.so build/los24/lib64/hw/ && cp ../gnss-hal/out/android.hardware.gnss@2.0-impl.so build/los24/lib64/hw/
 sed -e "s/@VERSION@/$VERSION/" -e "s/@VERSIONCODE@/$VERSIONCODE/" module.prop.in > build/m/module.prop
 cp customize.sh hide.txt post-fs-data.sh service.sh build/m/
 mkdir -p build/m/licenses && cp ../tee/NOTICE.trustonic build/m/licenses/

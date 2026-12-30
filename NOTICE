@@ -11,6 +11,7 @@ in LICENSES/. In short, for devices/jflte/:
   GPL-3.0-or-later   audio/aptx/ (libopenaptx, unchanged, plus shims)
 
 devices/starlte/: Apache-2.0, except tee/: BSD-3-Clause.
+  helpers/ builds JsonCpp 1.0.0 (public domain or MIT, Baptiste Lepilleur) into one library; fetched, not stored here.
   bluetooth/libbt-starlte.diff patches LineageOS libbt (Apache-2.0).
   tee/kinibi410-api63.diff patches Trustonic's Kinibi 410 TEE client library
   and daemon (BSD-3-Clause, (C) 2013-2018 Trustonic Limited; notice in

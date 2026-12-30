@@ -9,6 +9,9 @@
 - **/e/ device trees** for this phone (`a15` branch): the list of proprietary files, and which HALs are already built from source.
 
 - **LineageOS `android_hardware_libhardware`** (Apache-2.0): the gatekeeper HAL headers, pinned in `deps/fetch.sh`.
+- **JsonCpp 1.0.0** (public domain or MIT), unchanged, pinned in `deps/fetch.sh`. Samsung's radio code expects it inside `libsemnativecarrierfeature.so`.
+- **AOSP `rild.c`** (Apache-2.0): the structure of `helpers/radio_daemon.c`.
+- **LineageOS device tree for exynos9810** (Apache-2.0): the looper functions of `libshim_sensorndkbridge`.
 
 ## Facts learned from the stock binaries
 
@@ -28,6 +31,13 @@ Static analysis only (Ghidra), for interoperability. No decompiled code is inclu
 
 **`sensors.sensorhub.so`, `sensors.bio.so`, `sensors.grip.so`**, and the MAX86915 driver in the kernel image
 - Everything learned is written down in `sensors/SPEC.md`, each fact with its source. The code was written from that text and the kernel source (GPL-2.0, /e/ `android_kernel_samsung_exynos9810`).
+
+**The files `helpers/` replaces**
+- Radio client: abstract sockets `VND_Multiclient` and `VND_Multiclient2`; every record has a 32-bit big-endian length. Request: 59, token bit, length, data. Answer: 0, token, error, length, data. Notification: 1, number, length, data.
+- `rild` sets `ril.phone.connected.<slot>` and `ril.halservice.registered.<slot>` to false, takes the library from `vendor.sec.rild.libpath` (`libpath2` for `-c 2`) and passes `-c <client>` on to it.
+- Camera sensor listener: one bit per sensor (1 accelerometer, 2 gyroscope, 4 light, 8 rotation, 0x10 flicker, 0x20 infrared light, 0x40 proximity flicker); the layout of the result is in `helpers/camera_sensors.cpp`.
+- Camera markers: name, 16-bit big-endian length, data.
+- Feature flags: `libfloatingfeature` reads `/vendor/etc/floating_feature.xml`; the other two return their defaults on this phone.
 
 The Bluetooth result was compared on the phone with the stock library: the same firmware file is chosen, and the controller then reports the same version and buffer sizes.
 

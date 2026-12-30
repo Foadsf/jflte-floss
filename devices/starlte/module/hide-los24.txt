@@ -28,3 +28,10 @@ lib/libdatamod.so
 # Samsung audio helpers without a user
 lib/libprofileparamstorage.so
 lib/libsecaudiocoreutils.so
+# Samsung's own GNSS interface, for Samsung's apps only; helpers/gnss_service.cpp serves Android's
+lib64/hw/vendor.samsung.hardware.gnss@2.0-impl.so
+lib64/vendor.samsung.hardware.gnss@2.0.so
+# Installs a Widevine factory key; only Samsung's factory app calls it
+bin/vendor.samsung.hardware.security.widevine.keyprovisioning@1.0-service
+lib64/vendor.samsung.hardware.security.widevine.keyprovisioning@1.0.so
+etc/init/vendor.samsung.hardware.security.widevine.keyprovisioning@1.0-service.rc

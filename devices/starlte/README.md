@@ -12,8 +12,9 @@ Exynos 9810, Mali-G72 GPU, Shannon modem, Broadcom BCM4361 Wi-Fi/Bluetooth and B
 | `tee/` | `mcDriverDaemon`, `libMcClient.so` (32- and 64-bit): Trustonic's Kinibi 410 TEE client from LineageOS, with `kinibi410-api63.diff` porting it to the S9 kernel driver's API 6.3 | BSD-3-Clause |
 | `gatekeeper/` | `gatekeeper.exynos9810.so`: lock-screen password checks through the secure world, with two on-phone tests | Apache-2.0 |
 | `sensors/` | `sensors.sensorhub.so`, `sensors.bio.so`, `sensors.grip.so` and `libflicker.so`: one HAL module for all sensors, with a test for the PC. All four LED channels of the optical sensor work at once, at up to 800 Hz (stock: two, at 100 Hz) | Apache-2.0 |
+| `helpers/` | 19 small files: the radio daemon `rild`, the GNSS service, the radio client, feature-flag libraries, the camera's sensor listener, marker and plug-in libraries, the Vulkan loader stub and fingerprint factory tests; with three programs that compare them with the stock files on the phone | Apache-2.0; includes JsonCpp (public domain or MIT) |
 | `module/` | Magisk module that installs the replacements and hides stock files without changing `/vendor`, and `install-vendor.sh`, which does it without Magisk | Apache-2.0 |
-| `deps/` | `fetch.sh` fetches pinned public sources (LineageOS `libbt`, Bluetooth, libcutils and liblog headers) | Apache-2.0 |
+| `deps/` | `fetch.sh` fetches pinned public sources (JsonCpp, LineageOS `libbt`, Bluetooth, libcutils and liblog headers) | Apache-2.0 |
 
 ## Build
 
@@ -24,6 +25,7 @@ bluetooth/build.sh
 tee/build.sh
 gatekeeper/build.sh    # after tee/build.sh
 sensors/build.sh       # "test" also runs its test on the PC
+helpers/build.sh
 VERSION=0.6 VERSIONCODE=6 module/build.sh   # module/build/floss-starlte.zip
 ```
 
@@ -31,7 +33,7 @@ VERSION=0.6 VERSIONCODE=6 module/build.sh   # module/build/floss-starlte.zip
 
 There are two ways. After either one, test a PIN on a throwaway Android user before you rely on your own lock screen: `adb shell pm create-user test`, `am start-user N`, `cmd lock_settings set-pin --user N 471147`, `cmd lock_settings verify --old 471147 --user N`, then `pm remove-user N`.
 
-**LineageOS 24, without Magisk.** `module/install-vendor.sh` writes the files to `/vendor` and removes the stock files listed in `module/hide.txt`. It needs *Rooted debugging* (Developer options) and first makes a backup, which it can put back:
+**LineageOS 24, without Magisk.** `module/install-vendor.sh` writes the files to `/vendor` and removes the stock files listed in `module/hide.txt` and `module/hide-los24.txt`. It needs *Rooted debugging* (Developer options) and first makes a backup, which it can put back:
 
 ```bash
 module/install-vendor.sh backup  stock-files    # keep this folder
@@ -39,7 +41,7 @@ module/install-vendor.sh install stock-files
 module/install-vendor.sh restore stock-files    # to undo
 ```
 
-Restart the phone after installing or restoring. A LineageOS update replaces `/vendor`, so back up and install again after each one.
+Restart the phone after installing or restoring. A LineageOS update replaces `/vendor`, so back up to a new folder and install again after each one.
 
 **LineageOS 22, with Magisk.** You need LineageOS 22 or a build based on it (such as /e/OS) for this phone, and Magisk. Install `floss-starlte.zip` from the Magisk app (Modules › Install from storage) or with `adb shell su -c 'magisk --install-module /path/floss-starlte.zip'`, then reboot. To undo, disable or remove the module in Magisk and reboot.
 

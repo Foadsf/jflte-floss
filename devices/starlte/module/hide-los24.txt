@@ -12,3 +12,19 @@ lib64/sensors.bio.so
 lib64/sensors.grip.so
 # Mains flicker detection: only sensors.bio.so used it
 lib64/libflicker.so
+# Keymaster 3 client of newer Samsung phones: the keymaster service here loads keystore.mdfpp.so
+lib64/libskeymaster3device.so
+# Samsung camera features no plug-in on the phone provides: HiFi still and its OpenVX/IVA stack, lens dirt detection, Samsung's
+# picture container. The camera service loads the same 58 /vendor files idle, with preview and with video, and none of these.
+lib/libhifistill.so
+lib/libopenvx.so
+lib/libvxu.so
+lib/libiva_android_hal.so
+lib/libIDDQD_interface.so
+lib/libIDDQD_core.so
+lib/libOpenCv.camera.samsung.so
+lib/libSEF.quram.so
+lib/libdatamod.so
+# Samsung audio helpers without a user
+lib/libprofileparamstorage.so
+lib/libsecaudiocoreutils.so

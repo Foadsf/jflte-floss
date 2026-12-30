@@ -54,4 +54,10 @@ sparse slsi-tee https://github.com/LineageOS/android_hardware_samsung_slsi-linar
 # Apache-2.0: gatekeeper HAL headers (LineageOS lineage-22.2)
 file libhardware LineageOS/android_hardware_libhardware dacf02aee46f447338f46ad111c55d885e3446b2 \
     include_all/hardware/hardware.h include_all/hardware/gatekeeper.h include_all/hardware/hw_auth_token.h
+# MIT or public domain: JsonCpp 1.0.0, the version Samsung's radio code links against
+file jsoncpp open-source-parsers/jsoncpp 7165f6ac4c482e68475c9e1dac086f9e12fff0d0 LICENSE \
+    include/json/assertions.h include/json/autolink.h include/json/config.h include/json/features.h include/json/forwards.h \
+    include/json/json.h include/json/reader.h include/json/value.h include/json/version.h include/json/writer.h \
+    src/lib_json/json_batchallocator.h src/lib_json/json_tool.h src/lib_json/json_reader.cpp src/lib_json/json_value.cpp \
+    src/lib_json/json_valueiterator.inl src/lib_json/json_writer.cpp
 echo "deps ready"

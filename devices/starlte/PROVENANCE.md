@@ -13,6 +13,10 @@
 - **AOSP `rild.c`** (Apache-2.0): the structure of `helpers/radio_daemon.c`.
 - **LineageOS device tree for exynos9810** (Apache-2.0): the looper functions of `libshim_sensorndkbridge`.
 
+- **Samsung's camera library for the 9xxx processors** (Apache-2.0, `exynos/libcamera3` with the `exynos9820` settings), commit pinned in `camera/fetch.sh`, plus `camera/s9.patch`. The copy used is a public mirror; each file carries Samsung's licence header.
+- **The running kernel's camera driver** (GPL-2.0, ExyHyperBrick `android_kernel_samsung_exynos9810` commit `d9fdb08e2ec6`): the layout of the memory shared with the library. The patch changes Samsung's Apache-licensed header to the same offsets; `camera/check_layout.sh` compares the two. The kernel's V4L2 interface headers are fetched for the build and not stored here.
+- **LineageOS, AOSP and ExyHyperBrick headers and helper sources** (Apache-2.0), pinned in `camera/fetch.sh`.
+
 ## Facts learned from the stock binaries
 
 Static analysis only (Ghidra), for interoperability. No decompiled code is included.
@@ -31,6 +35,9 @@ Static analysis only (Ghidra), for interoperability. No decompiled code is inclu
 
 **`sensors.sensorhub.so`, `sensors.bio.so`, `sensors.grip.so`**, and the MAX86915 driver in the kernel image
 - Everything learned is written down in `sensors/SPEC.md`, each fact with its source. The code was written from that text and the kernel source (GPL-2.0, /e/ `android_kernel_samsung_exynos9810`).
+
+**`libexynoscamera3.so`**
+- Function names and log texts only: it is built from the same source, and with the hardware variant of raw reverse processing. The values it reports for the cameras (lens openings, black level) and its behaviour were read through Android's camera interface.
 
 **The files `helpers/` replaces**
 - Radio client: abstract sockets `VND_Multiclient` and `VND_Multiclient2`; every record has a 32-bit big-endian length. Request: 59, token bit, length, data. Answer: 0, token, error, length, data. Notification: 1, number, length, data.

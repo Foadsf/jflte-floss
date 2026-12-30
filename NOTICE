@@ -13,6 +13,8 @@ in LICENSES/. In short, for devices/jflte/:
 devices/starlte/: Apache-2.0, except tee/: BSD-3-Clause.
   helpers/ builds JsonCpp 1.0.0 (public domain or MIT, Baptiste Lepilleur) into one library; fetched, not stored here.
   bluetooth/libbt-starlte.diff patches LineageOS libbt (Apache-2.0).
+  camera/s9.patch patches Samsung's camera library (Apache-2.0, (C) Samsung Electronics); fetched by
+  camera/fetch.sh, with kernel interface headers (GPL-2.0 WITH Linux-syscall-note) used only to build.
   tee/kinibi410-api63.diff patches Trustonic's Kinibi 410 TEE client library
   and daemon (BSD-3-Clause, (C) 2013-2018 Trustonic Limited; notice in
   tee/NOTICE.trustonic, also shipped in the module). Both are fetched by

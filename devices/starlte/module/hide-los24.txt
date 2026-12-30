@@ -35,3 +35,7 @@ lib64/vendor.samsung.hardware.gnss@2.0.so
 bin/vendor.samsung.hardware.security.widevine.keyprovisioning@1.0-service
 lib64/vendor.samsung.hardware.security.widevine.keyprovisioning@1.0.so
 etc/init/vendor.samsung.hardware.security.widevine.keyprovisioning@1.0-service.rc
+# Samsung's camera library and its face and scene detection: camera/ replaces them, and only lib/hw/camera.exynos9810.so used them
+lib/libexynoscamera3.so
+lib/libhfd.so
+lib/libcnn.so

@@ -32,20 +32,19 @@ Gralloc, the hardware composer, the audio HAL and the video codecs are already b
 
 Since 2026-12-29 the reference phone runs an unofficial LineageOS 24.0 (kernel 4.9.337) without Magisk, with the replacements written to `/vendor` by `module/install-vendor.sh`.
 
-**26 closed files that run on the application processor are left in `/vendor`:**
+**22 closed files that run on the application processor are left in `/vendor`:**
 
 | Area | Left | Files |
 |---|---|---|
 | Radio | 6 | `cbd`, `libril`, `libsec-ril-impl`, `libsec-ril-dsds-impl`, the `radio.bridge` and `radio.channel` interface libraries |
 | GPS | 5 | `gpsd`, `lhd`, `gps.default`, `android.hardware.gnss@2.0-impl`, `libwrappergps` |
-| Camera | 4 | `camera.exynos9810`, `libexynoscamera3`, and for face detection `libhfd`, `libcnn` |
 | Keymaster | 3 | `keystore.mdfpp`, `libkeymaster2_mdfpp`, `libkeymaster_helper_vendor` |
 | Widevine DRM | 3 | service, `libwvhidl`, `liboemcrypto`. DRM cannot be replaced by free code, only removed |
 | Fingerprint | 2 | `libbauthserver`, `libbauthtzcommon` |
 | GPU | 2 | `libGLES_mali`, 32- and 64-bit |
 | Audio | 1 | speaker tuning, `lib_SoundBooster_ver900` |
 
-On 2026-12-30 this went from 61 to 26: 19 replaced (`helpers/`), 16 removed because nothing on the phone uses them (reasons in `module/hide-los24.txt`). An earlier version of this page said 59; that number was derived from the Android 15 file list, and the count is now taken from the phone's `/vendor`.
+On 2026-12-30 this went from 61 to 22: 23 replaced (`helpers/`, `camera/`), 16 removed because nothing on the phone uses them (reasons in `module/hide-los24.txt`). An earlier version of this page said 59; that number was derived from the Android 15 file list, and the count is now taken from the phone's `/vendor`.
 
 Not in these numbers: this LineageOS build also has 13 closed libraries and Samsung's camera app in `/system_ext`.
 
@@ -59,9 +58,33 @@ Not in these numbers: this LineageOS build also has 13 closed libraries and Sams
 | `rild` | Both SIM slots register their interfaces, the SIM is read and the phone registers on the network. Time to register was compared with the stock file, two restarts each: no difference (LTE refuses the test SIM, so it ends up on 2G after a minute or two) |
 | GNSS service | First fix after 6.2 s, 11 satellites, raw measurements |
 | Cameras after the change | 1080p at 60 fps (rear) and 30 fps (front), 12 MP JPEG, no lost frames; the Vulkan filter on live frames is exact |
+| Free camera library (`camera/`) | See the next section |
 | TEE daemon | Three rounds of three SIGTERMs: clean restart. Before the fix the second signal made it abort |
 
-**Known problem of this LineageOS build: the camera gets no motion data.** Its SELinux policy does not let the camera service pass a binder object to `system_server` (`avc: denied { transfer }`), so the sensor service cannot send it gyroscope, light or flicker readings. The stock library fails the same way. The other sensor users have the rule; `binder_call(hal_camera_default, system_server)` is missing in the device policy.
+**Known problem of this LineageOS build, for the stock camera library only: it gets no motion data.** The free library does not ask for any. Its SELinux policy does not let the camera service pass a binder object to `system_server` (`avc: denied { transfer }`), so the sensor service cannot send it gyroscope, light or flicker readings. The stock library fails the same way. The other sensor users have the rule; `binder_call(hal_camera_default, system_server)` is missing in the device policy.
+
+### Free camera library
+
+Installed on 2026-12-30 in place of the four stock files, and checked after a restart. Both libraries were measured on the same phone, looking at the same scene.
+
+| | Stock | Free |
+|---|---|---|
+| Rear 1080p | 60.0 fps, 42 ms from exposure to program | 60.0 fps, 42 ms |
+| Rear 4K | not measured | 60.0 fps |
+| Rear 1080p high speed | 120 and 240 fps | 119.4 and 240.2 fps, no frame missing |
+| Rear 12 MP raw | 22.8 to 23.2 fps | 26.0 fps |
+| Rear 12 MP JPEG | 17.2 fps | 16.5 fps |
+| Raw values at 4, 8 and 16 ms (one colour) | 75, 152, 304 | 73, 147, 302: a straight line, black at 0 |
+| Continuous focus, same target | 6.6 dioptre | 6.6 dioptre |
+| Front | 2640x1980, listed twice (3 cameras in all) | full sensor, 3264x2448 at 30 fps (2 cameras in all) |
+
+Also checked with the free library: manual exposure, gain, both lens openings (f/1.5 and f/2.4: half the brightness), manual focus, 4x zoom, the light, 1080p and 12 MP raw at the same time, frames matched with gyroscope samples and with GPU results by timestamp, and twelve openings in a row without a leak.
+
+Both cameras together work at 1080p30 (30 s, no frame lost), as with the stock library. With 60 fps asked of both, the processor stops too, but the library's watchdog restarts the camera service and the next opening works; the stock library was not tried there. **Do not run the front camera at 1080p together with the rear one at 12 MP.** With the free library the camera processor stops answering and the camera stays dead until the phone is restarted; with the stock library the kernel crashes and the phone restarts by itself. The cause is below the library, in the kernel driver or the processor's firmware.
+
+Not in it: Samsung's own processing (night and HDR merging, beauty, face detection by the closed libraries), so photos in poor light can be noisier than with Samsung's camera app, which is not supported. Not checked: whether the flash fires for a photo, a camera app and video recording in it, and runs longer than 30 s.
+
+Two build settings matter, and nothing reports an error without them. `USE_RAW_REVERSE_PROCESSING` with `USE_HW_RAW_REVERSE_PROCESSING` selects the processor's tuning for raw pictures; without it the raw values follow a curve. `paf_mode` must be on; without phase detection, continuous focus settles in the wrong place.
 
 Not yet checked: a phone call, and enrolling a fingerprint.
 

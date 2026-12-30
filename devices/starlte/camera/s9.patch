@@ -1,0 +1,376 @@
+diff --git a/9xxx/Sec/ExynosCameraVendor.cpp b/9xxx/Sec/ExynosCameraVendor.cpp
+index 2fd724b..ce3cb03 100755
+--- a/9xxx/Sec/ExynosCameraVendor.cpp
++++ b/9xxx/Sec/ExynosCameraVendor.cpp
+@@ -2463,7 +2463,7 @@ status_t ExynosCamera::m_handleBayerBuffer(ExynosCameraFrameSP_sptr_t frame,
+             return INVALID_OPERATION;
+     }
+ 
+-    assert(buffer != NULL);
++    
+ 
+     if (bufferState == ENTITY_BUFFER_STATE_ERROR) {
+         CLOGE("[F%d B%d]Invalid bayer buffer state. pipeId %d",
+@@ -24490,8 +24490,9 @@ void ExynosCamera::m_updateMasterCam(struct camera2_shot_ext *shot_ext)
+         }
+     }
+ 
+-    shot_ext->shot.uctl.masterCamera = masterCamera;
+-    shot_ext->shot.uctl.cameraMode = cameraMode;
++    /* The S9 has one camera on each side; its kernel only has this field. */
++    (void)masterCamera; (void)cameraMode;
++    shot_ext->shot.uctl.masterCam = AA_CAMERATYPE_SINGLE;
+ 
+ }
+ 
+diff --git a/9xxx/fimc-is-metadata.h b/9xxx/fimc-is-metadata.h
+index d0ddfeb..b2ca4cb 100644
+--- a/9xxx/fimc-is-metadata.h
++++ b/9xxx/fimc-is-metadata.h
+@@ -52,7 +52,7 @@ struct rational {
+ #define CAMERA2_MAX_AVAILABLE_MODE          21
+ #define CAMERA2_MAX_FACES                   16
+ #define CAMERA2_MAX_VENDER_LENGTH           400
+-#define CAMERA2_MAX_IPC_VENDER_LENGTH		1049
++#define CAMERA2_MAX_IPC_VENDER_LENGTH		1056
+ #define CAPTURE_NODE_MAX                    12
+ 
+ #define CAMERA2_MAX_PDAF_MULTIROI_COLUMN    13
+@@ -659,7 +659,7 @@ struct camera2_scaler_sm {
+ struct camera2_jpeg_ctl {
+     uint8_t     gpsLocation;
+     double      gpsCoordinates[3];
+-    uint8_t     gpsProcessingMethod[32];
++    uint8_t     gpsProcessingMethod[33];
+     uint64_t    gpsTimestamp;
+     uint32_t    orientation;
+     uint8_t     quality;
+@@ -670,7 +670,7 @@ struct camera2_jpeg_ctl {
+ struct camera2_jpeg_dm {
+     uint8_t     gpsLocation;
+     double      gpsCoordinates[3];
+-    uint8_t     gpsProcessingMethod[32];
++    uint8_t     gpsProcessingMethod[33];
+     uint64_t    gpsTimestamp;
+     uint32_t    orientation;
+     uint8_t     quality;
+@@ -800,6 +800,7 @@ enum aa_capture_intent {
+     AA_CAPTURE_INTENT_VIDEO_SNAPSHOT,
+     AA_CAPTURE_INTENT_ZERO_SHUTTER_LAG,
+     AA_CAPTURE_INTENT_MANUAL,
++    AA_CAPTURE_INTENT_MOTION_TRACKING,
+ 
+     /* vendor feature */
+     AA_CAPTURE_INTENT_STILL_CAPTURE_OIS_SINGLE = 100,
+@@ -811,7 +812,11 @@ enum aa_capture_intent {
+     AA_CAPTURE_INTENT_STILL_CAPTURE_DEBLUR_DYNAMIC_SHOT,
+     AA_CAPTURE_INTENT_STILL_CAPTURE_OIS_DYNAMIC_SHOT,
+     AA_CAPTURE_INTENT_STILL_CAPTURE_EXPOSURE_DYNAMIC_SHOT,
+-    AA_CAPTURE_INTENT_STILL_CAPTURE_HDR_DYNAMIC_SHOT,
++    AA_CAPTURE_INTENT_STILL_CAPTURE_MFHDR_DYNAMIC_SHOT,
++    AA_CAPTURE_INTENT_STILL_CAPTURE_HDR_DYNAMIC_SHOT = AA_CAPTURE_INTENT_STILL_CAPTURE_MFHDR_DYNAMIC_SHOT,
++    AA_CAPTURE_INTENT_STILL_CAPTURE_LLHDR_DYNAMIC_SHOT,
++    AA_CAPTURE_INTENT_STILL_CAPTURE_SUPER_NIGHT_SHOT_HANDHELD,
++    AA_CAPTURE_INTENT_STILL_CAPTURE_SUPER_NIGHT_SHOT_TRIPOD,
+     AA_CAPTURE_INTENT_STILL_CAPTURE_CANCEL,
+ };
+ 
+@@ -1107,6 +1112,11 @@ enum aa_available_mode {
+      * AA_OFF_KEEP_STATE, */
+ };
+ 
++enum aa_af_scene_change {
++    AA_AF_NOT_DETECTED = 0,
++    AA_AF_DETECTED,
++};
++
+ struct camera2_aa_ctl {
+     enum aa_ae_antibanding_mode     aeAntibandingMode;
+     int32_t                         aeExpCompensation;
+@@ -1144,12 +1154,14 @@ struct camera2_aa_ctl {
+     uint32_t                vendor_touchBvChange;
+     uint32_t                vendor_captureCount;
+     uint32_t                vendor_captureExposureTime;
+-#if 0
+-    float                   vendor_objectDistanceCm;
+-    uint32_t                vendor_reserved[9];
+-#else
+-    uint32_t                vendor_reserved[10];
+-#endif
++    float                               vendor_objectDistanceCm;
++    int32_t                             vendor_colorTempKelvin;
++    int32_t                             vendor_enableDynamicShotDm;
++    uint32_t                            vendor_captureHint;
++    int32_t                             vendor_captureEV;
++    uint32_t                            vendor_ssrmHint;
++    uint32_t                            vendor_personalPresetIndex;
++    uint32_t                            vendor_reserved[4];
+ };
+ 
+ struct camera2_aa_dm {
+@@ -1174,6 +1186,7 @@ struct camera2_aa_dm {
+     enum aa_mode                    mode;
+     enum aa_scene_mode              sceneMode;
+     enum aa_videostabilization_mode videoStabilizationMode;
++    enum aa_af_scene_change             afSceneChange;
+ 
+     /* vendor feature */
+     float                   vendor_aeExpCompensationStep;
+@@ -1193,13 +1206,16 @@ struct camera2_aa_dm {
+     uint32_t                vendor_captureCount;
+     uint32_t                vendor_captureExposureTime;
+     float                   vendor_objectDistanceCm;
++    int32_t                             vendor_colorTempKelvin;
++    int32_t                             vendor_lightConditionValue;
++    uint32_t                            vendor_reserved[9];
+ 
+     //For dual
+     uint32_t                vendor_wideTeleConvEv;
+     uint32_t                vendor_teleSync;
+     uint32_t                vendor_fusionCaptureAeInfo;
+     uint32_t                vendor_fusionCaptureAfInfo;
+-    uint32_t                vendor_reserved[9];
++    uint32_t                vendor_reserved_dual[9];
+ };
+ 
+ struct camera2_aa_sm {
+@@ -1454,10 +1470,16 @@ struct camera2_illuminaion_sensor_info {
+     uint16_t ir_exptime;
+ };
+ 
++enum sensor_state {
++    SENSOR_STATE_STATIONARY = 0,
++    SENSOR_STATE_MOVING,
++};
++
+ struct camera2_gyro_sensor_info {
+     float x;
+     float y;
+     float z;
++    enum sensor_state state;
+ };
+ 
+ struct camera2_accelerometer_sensor_info {
+@@ -1555,6 +1577,8 @@ struct camera2_ipc_udm {
+ struct camera2_rta_udm {
+     uint32_t vsLength;
+     uint32_t vendorSpecific[90];
++    uint32_t vs2Length;
++    uint32_t vendorSpecific2[48];
+ };
+ 
+ struct camera2_drc_udm {
+@@ -1638,11 +1662,8 @@ struct camera2_scaler_uctl {
+     uint32_t sourceAddress[EXYNOS_CAMERA_BUFFER_MAX_PLANES];
+     uint32_t txcTargetAddress[EXYNOS_CAMERA_BUFFER_MAX_PLANES];
+     uint32_t txpTargetAddress[EXYNOS_CAMERA_BUFFER_MAX_PLANES];
+-	uint32_t mrgTargetAddress[EXYNOS_CAMERA_BUFFER_MAX_PLANES];
+-	uint32_t efdTargetAddress[EXYNOS_CAMERA_BUFFER_MAX_PLANES];
+     uint32_t ixcTargetAddress[EXYNOS_CAMERA_BUFFER_MAX_PLANES];
+     uint32_t ixpTargetAddress[EXYNOS_CAMERA_BUFFER_MAX_PLANES];
+-    uint64_t mexcTargetAddress[EXYNOS_CAMERA_BUFFER_MAX_PLANES];
+     uint32_t sccTargetAddress[EXYNOS_CAMERA_BUFFER_MAX_PLANES];
+     uint32_t scpTargetAddress[EXYNOS_CAMERA_BUFFER_MAX_PLANES];
+     uint32_t sc0TargetAddress[EXYNOS_CAMERA_BUFFER_MAX_PLANES];
+@@ -1876,6 +1897,18 @@ struct camera2_gmv_uctl
+ };
+ #endif
+ 
++/* 1 .. 21: kind of scene; 10000 and up: capture hints */
++enum camera2_scene_index {
++    SCENE_INDEX_INVALID = 0,
++};
++
++struct camera2_scene_detect_uctl {
++    uint64_t timeStamp;
++    enum camera2_scene_index scene_index;
++    uint32_t confidence_score;
++    uint32_t object_roi[4];     /* left, top, width, height */
++};
++
+ struct camera2_uctl {
+     uint32_t                        uUpdateBitMap;
+     uint32_t                        uFrameNumber;
+@@ -1889,20 +1922,17 @@ struct camera2_uctl {
+     struct camera2_fd_uctl          fdUd;
+     struct camera2_drc_uctl         drcUd;
+     struct camera2_dcp_uctl         dcpUd;
++    struct camera2_scene_detect_uctl sceneDetectInfoUd;
+     enum camera_vt_mode             vtMode;
+     float                           zoomRatio;
+     enum camera_flash_mode          flashMode;
+     enum camera_op_mode             opMode;
+     struct camera2_is_hw_lls_uctl   hwlls_mode;
+     uint32_t                        statsRoi[4];
+-    enum aa_cameraMode              cameraMode;
+-    enum aa_sensorPlace             masterCamera;
+-#ifdef SUPPORT_GMV
+-    struct camera2_gmv_uctl         gmvUd;
+-    uint32_t                        reserved[8];
+-#else
+-    uint32_t                        reserved[9];
+-#endif
++    enum aa_cameratype masterCam;
++    int32_t productColorInfo;
++    uint8_t countryCode[4];
++    uint32_t reserved[8];
+ };
+ 
+ struct camera2_udm {
+@@ -1921,7 +1951,6 @@ struct camera2_udm {
+     struct camera2_is_mode_udm   isMode;
+     struct camera2_pdaf_udm      pdaf;
+     struct camera2_fd_udm        fd;
+-    struct camera2_me_udm        me;
+     enum camera_vt_mode          vtMode;
+     float                        zoomRatio;
+     enum camera_flash_mode       flashMode;
+@@ -1930,11 +1959,9 @@ struct camera2_udm {
+     struct camera2_drc_udm      drc;
+     struct camera2_rgbGamma_udm rgbGamma;
+     struct camera2_ccm_udm      ccm;
+-    enum aa_cameraMode          cameraMode;
+-    enum aa_sensorPlace         masterCamera;
+-    enum aa_fallback            fallback;
+     uint32_t                     frame_id;
+-    uint32_t                     reserved[6];
++    enum camera2_scene_index scene_index;
++    uint32_t                     reserved[8];
+ };
+ 
+ struct camera2_shot {
+@@ -2014,8 +2041,7 @@ struct camera2_shot_ext {
+     uint32_t                  complete_cnt;
+     uint32_t                  invalid;
+     struct hfd_meta           hfd;
+-    struct camera2_tuning_info tuning_info;
+-    uint32_t                  reserved[12];
++    uint32_t                  reserved[13];
+     uint32_t                  timeZone[10][2];
+     struct camera2_shot       shot;
+ };
+@@ -2149,4 +2175,12 @@ typedef struct camera2_is_mode_udm camera2_is_mode_udm_t;
+ typedef struct camera2_shot camera2_shot_t;
+ 
+ typedef struct camera2_ni_udm camera2_ni_udm_t;
++/* Layout of the Galaxy S9 kernel (4.9.337, ischain v6_0_0). The driver reads and writes this block directly. */
++#ifdef __cplusplus
++static_assert(sizeof(struct camera2_shot_ext) == 37144, "camera2_shot_ext does not match the kernel");
++static_assert(sizeof(struct camera2_shot) == 35256, "camera2_shot does not match the kernel");
++static_assert(sizeof(struct camera2_ctl) == 9632 && sizeof(struct camera2_dm) == 6248, "ctl/dm");
++static_assert(sizeof(struct camera2_uctl) == 5936 && sizeof(struct camera2_udm) == 13432, "uctl/udm");
++#endif
++
+ #endif
+diff --git a/common_v2/Buffers/ExynosCameraBuffer.h b/common_v2/Buffers/ExynosCameraBuffer.h
+index 238a107..f93bcbb 100644
+--- a/common_v2/Buffers/ExynosCameraBuffer.h
++++ b/common_v2/Buffers/ExynosCameraBuffer.h
+@@ -35,7 +35,7 @@
+ #include <videodev2.h>
+ #include <videodev2_exynos_camera.h>
+ 
+-#include "gralloc1_priv.h"
++#include "gralloc3_priv.h"
+ 
+ #include "ExynosCameraMemory.h"
+ #include "fimc-is-metadata.h"
+diff --git a/common_v2/Buffers/ExynosCameraBufferManager.h b/common_v2/Buffers/ExynosCameraBufferManager.h
+index 43cc2e3..5270cfa 100644
+--- a/common_v2/Buffers/ExynosCameraBufferManager.h
++++ b/common_v2/Buffers/ExynosCameraBufferManager.h
+@@ -37,7 +37,7 @@
+ #include <videodev2_exynos_camera.h>
+ #include <hardware/exynos/ion.h>
+ 
+-#include "gralloc1_priv.h"
++#include "gralloc3_priv.h"
+ 
+ #include "ExynosCameraCommonInclude.h"
+ #include "fimc-is-metadata.h"
+diff --git a/common_v2/ExynosCameraMemory.h b/common_v2/ExynosCameraMemory.h
+index d73366d..132589c 100644
+--- a/common_v2/ExynosCameraMemory.h
++++ b/common_v2/ExynosCameraMemory.h
+@@ -38,7 +38,7 @@
+ #include <ui/GraphicBuffer.h>
+ 
+ #include <GrallocWrapper.h>
+-#include "gralloc1_priv.h"
++#include "gralloc3_priv.h"
+ 
+ #include "exynos_format.h"
+ 
+diff --git a/common_v2/MCPipes/ExynosCameraMCPipe.cpp b/common_v2/MCPipes/ExynosCameraMCPipe.cpp
+index f3c9f9d..bc4a773 100755
+--- a/common_v2/MCPipes/ExynosCameraMCPipe.cpp
++++ b/common_v2/MCPipes/ExynosCameraMCPipe.cpp
+@@ -2199,7 +2199,6 @@ status_t ExynosCameraMCPipe::m_getBuffer(void)
+                         memcpy(&shot_ext_dst->shot.uctl, &shot_ext_src->shot.uctl, sizeof(struct camera2_uctl));
+                         memcpy(&shot_ext_dst->shot.udm, &shot_ext_src->shot.udm, sizeof(struct camera2_udm));
+                         memcpy(&shot_ext_dst->shot.dm, &shot_ext_src->shot.dm, sizeof(struct camera2_dm));
+-                        memcpy(&shot_ext_dst->tuning_info, &shot_ext_src->tuning_info, sizeof(struct camera2_tuning_info));
+ 
+                         shot_ext_dst->setfile = shot_ext_src->setfile;
+                         shot_ext_dst->drc_bypass = shot_ext_src->drc_bypass;
+diff --git a/common_v2/PostProcessing/ExynosCameraPPFactory.cpp b/common_v2/PostProcessing/ExynosCameraPPFactory.cpp
+index 110771d..2ce963b 100644
+--- a/common_v2/PostProcessing/ExynosCameraPPFactory.cpp
++++ b/common_v2/PostProcessing/ExynosCameraPPFactory.cpp
+@@ -41,10 +41,7 @@ ExynosCameraPP *ExynosCameraPPFactory::newPP(
+         CLOGD("new ExynosCameraPPLibcsc(cameraId : %d, nodeNum : %d)", cameraId, nodeNum);
+         newPP = new ExynosCameraPPLibcsc(cameraId, configurations, parameters, nodeNum);
+         break;
+-    case FIMC_IS_VIDEO_GDC_NUM:
+-        CLOGD("new ExynosCameraPPGDC(cameraId : %d, nodeNum : %d)", cameraId, nodeNum);
+-        newPP = new ExynosCameraPPGDC(cameraId, configurations, parameters, nodeNum);
+-        break;
++    /* no GDC unit on the Exynos 9810 */
+     default:
+         CLOGE("Invalid nodeNum(%d) fail", nodeNum);
+         ret = INVALID_OPERATION;
+diff --git a/common_v2/Sec/ExynosCameraMetadataConverterVendor.cpp b/common_v2/Sec/ExynosCameraMetadataConverterVendor.cpp
+index e2946e5..981ef5c 100644
+--- a/common_v2/Sec/ExynosCameraMetadataConverterVendor.cpp
++++ b/common_v2/Sec/ExynosCameraMetadataConverterVendor.cpp
+@@ -581,11 +581,8 @@ void ExynosCameraMetadataConverter::m_constructVendorStaticInfo(__unused struct
+ status_t ExynosCameraMetadataConverter::initShotVendorData(struct camera2_shot *shot)
+ {
+     /* utrl */
+-#ifdef SAMSUNG_PAF
++    /* phase-detection autofocus; without it continuous focus settles in the wrong place */
+     shot->uctl.isModeUd.paf_mode = CAMERA_PAF_ON;
+-#else
+-    shot->uctl.isModeUd.paf_mode = CAMERA_PAF_OFF;
+-#endif
+     shot->uctl.isModeUd.wdr_mode = CAMERA_WDR_OFF;
+ #ifdef SUPPORT_DEPTH_MAP
+     if (m_configurations->getMode(CONFIGURATION_DEPTH_MAP_MODE)) {
+diff --git a/s9/SensorInfos/ExynosCameraSensorInfo.cpp b/s9/SensorInfos/ExynosCameraSensorInfo.cpp
+index c1f0849..d6a9c76 100644
+--- a/s9/SensorInfos/ExynosCameraSensorInfo.cpp
++++ b/s9/SensorInfos/ExynosCameraSensorInfo.cpp
+@@ -175,6 +175,12 @@ ExynosCameraSensor2L3::ExynosCameraSensor2L3(int sensorId) : ExynosCameraSensor2
+     /* Optional capabilities */
+     supportedCapabilities |= (CAPABILITIES_PRIVATE_REPROCESSING | CAPABILITIES_RAW |
+                               CAPABILITIES_CONSTRAINED_HIGH_SPEED_VIDEO);
++    /* Galaxy S9: the lens switches between two openings */
++    static float apertures[] = {1.5f, 2.4f};
++    availableApertureValues = apertures;
++    availableApertureValuesLength = ARRAY_LENGTH(apertures);
++    /* raw pictures use the DNG tuning set, which already subtracts the black level */
++    for (int i = 0; i < BAYER_CFA_MOSAIC_CHANNEL_MAX; i++) blackLevelPattern[i] = 0;
+ };
+ 
+ ExynosCameraSensorIMX320_3H1::ExynosCameraSensorIMX320_3H1(int sensorId) : ExynosCameraSensorIMX320_3H1Base(sensorId)
+@@ -183,8 +189,8 @@ ExynosCameraSensorIMX320_3H1::ExynosCameraSensorIMX320_3H1(int sensorId) : Exyno
+     /* Optional capabilities */
+     supportedCapabilities |= (CAPABILITIES_BURST_CAPTURE | CAPABILITIES_PRIVATE_REPROCESSING);
+     supportedHwLevel = ANDROID_INFO_SUPPORTED_HARDWARE_LEVEL_FULL;
+-    aperture = 1.9f;
+-    fNumber = 1.9f;
++    aperture = 1.7f;    /* Galaxy S9 */
++    fNumber = 1.7f;
+ };
+ 
+ ExynosCameraSensor3M3::ExynosCameraSensor3M3(int sensorId) : ExynosCameraSensor3M3Base(sensorId)

@@ -13,6 +13,7 @@ Exynos 9810, Mali-G72 GPU, Shannon modem, Broadcom BCM4361 Wi-Fi/Bluetooth and B
 | `gatekeeper/` | `gatekeeper.exynos9810.so`: lock-screen password checks through the secure world, with two on-phone tests | Apache-2.0 |
 | `sensors/` | `sensors.sensorhub.so`, `sensors.bio.so`, `sensors.grip.so` and `libflicker.so`: one HAL module for all sensors, with a test for the PC. All four LED channels of the optical sensor work at once, at up to 800 Hz (stock: two, at 100 Hz) | Apache-2.0 |
 | `helpers/` | 19 small files: the radio daemon `rild`, the GNSS service, the radio client, feature-flag libraries, the camera's sensor listener, marker and plug-in libraries, the Vulkan loader stub and fingerprint factory tests; with three programs that compare them with the stock files on the phone | Apache-2.0; includes JsonCpp (public domain or MIT) |
+| `camera/` | `camera.exynos9810.so`, `libexynoscamera3.so`, `libhfd.so` and `libcnn.so`: Samsung's own published camera source, with `s9.patch` fitting it to the S9's kernel and cameras, and three tests. The camera processor's firmware stays closed. LineageOS 24 only | Apache-2.0 |
 | `module/` | Magisk module that installs the replacements and hides stock files without changing `/vendor`, and `install-vendor.sh`, which does it without Magisk | Apache-2.0 |
 | `deps/` | `fetch.sh` fetches pinned public sources (JsonCpp, LineageOS `libbt`, Bluetooth, libcutils and liblog headers) | Apache-2.0 |
 
@@ -26,6 +27,7 @@ tee/build.sh
 gatekeeper/build.sh    # after tee/build.sh
 sensors/build.sh       # "test" also runs its test on the PC
 helpers/build.sh
+camera/build.sh        # connect the phone: it links against free libraries pulled from it
 VERSION=0.6 VERSIONCODE=6 module/build.sh   # module/build/floss-starlte.zip
 ```
 
